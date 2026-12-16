@@ -264,6 +264,8 @@
           </select>
         </div>
         <div class="row" id="patAutoKRow"><label class="lbl">自动色数</label><input type="range" id="patAutoK" min="4" max="32" step="1"><span class="val" id="patAutoKVal">12</span></div>
+        <div class="row" id="patMaxColorsRow"><label class="lbl">用色上限</label><input type="range" id="patMaxColors" min="2" max="32" step="1"><span class="val" id="patMaxColorsVal">12</span></div>
+        <div class="hintline" id="patMaxColorsHint">用色上限会自动从色卡中挑最合适的颜色，上限越小拼豆成品越整洁。</div>
         <div class="row" id="patCustomRow" style="display:none"><textarea id="patCustom" placeholder="色号,名称,#RRGGBB&#10;每行一个颜色，例如：&#10;A1,主色,#d62828"></textarea></div>
         <div class="btns" id="patCustomApplyRow" style="display:none"><button class="btn small" id="patCustomBtn">应用自定义色卡</button></div>
       </div>
@@ -275,6 +277,12 @@
             <option value="alpha">透明像素留空</option>
             <option value="cutout">自动抠图留空</option>
             <option value="white">纯白背景留空</option>
+          </select>
+        </div>
+        <div class="row"><label class="lbl">采样方式</label>
+          <select id="patSample">
+            <option value="area">平滑平均（照片推荐）</option>
+            <option value="dominant">主导色（插画更锐利）</option>
           </select>
         </div>
         <div class="row"><label class="lbl">亮度</label><input type="range" id="patBright" min="-100" max="100" step="1"><span class="val" id="patBrightVal">0</span></div>
@@ -290,7 +298,10 @@
           </select>
         </div>
         <div class="row"><label class="lbl">抖动强度</label><input type="range" id="patStrength" min="0" max="100" step="5"><span class="val" id="patStrengthVal">100</span></div>
-        <div class="checks"><label><input type="checkbox" id="patEdge"> 轮廓勾边（最暗色）</label></div>
+        <div class="checks">
+          <label><input type="checkbox" id="patEdge"> 轮廓勾边（最暗色）</label>
+          <label><input type="checkbox" id="patSpeckle"> 去孤立杂点（非抖动时）</label>
+        </div>
       </div>
       <div class="sec">
         <h4>图纸预览</h4>
@@ -371,7 +382,8 @@ window.__bootCraft = function () {
   var DEFAULT_PAT = {
     craft: 'bead', beadSize: '5', aida: '16', gridW: 40, cropAspect: 'auto', zoom: 1, cx: 0.5, cy: 0.5,
     paletteId: 'bead24', autoK: 12, customPalette: '', bgMode: 'keep', brightness: 0, contrast: 0, saturation: 0,
-    gamma: 1, dither: 'none', strength: 100, edge: false, view: 'color', shape: 'cube'
+    gamma: 1, dither: 'none', strength: 100, edge: false, view: 'color', shape: 'cube',
+    sample: 'area', maxColors: 12, speckle: true
   };
   var state = { pattern: JSON.parse(JSON.stringify(DEFAULT_PAT)) };
   try {
@@ -561,8 +573,8 @@ window.__bootCraft = function () {
     ['P01', '白', '#f8f8f8'], ['P02', '浅灰', '#c8c8c8'], ['P03', '深灰', '#6e6e6e'], ['P04', '黑', '#1e1e1e'],
     ['P05', '红', '#d62828'], ['P06', '深红', '#8f1d1d'], ['P07', '橙', '#f77f00'], ['P08', '浅橙', '#f9a66c'],
     ['P09', '黄', '#fcbf49'], ['P10', '浅黄', '#fde68a'], ['P11', '绿', '#2a9d45'], ['P12', '深绿', '#1b6b2f'],
-    ['P13', '浅绿', '#8bc34a'], ['P14', '青', '#2ec4b6'], ['P15', '浅蓝', '#8ecae6'], ['P16', '蓝', '#277da1'],
-    ['P17', '深蓝', '#1d3f72'], ['P18', '紫', '#8e5bd9'], ['P19', '浅紫', '#c8a7f0'], ['P20', '粉', '#f48fb1'],
+    ['P13', '浅绿', '#8bc34a'], ['P14', '青', '#2ec4b6'], ['P15', '浅蓝', '#8ecae6'], ['P16', '蓝', '#2f7fe0'],
+    ['P17', '深蓝', '#1d3f8a'], ['P18', '紫', '#8e5bd9'], ['P19', '浅紫', '#c8a7f0'], ['P20', '粉', '#f48fb1'],
     ['P21', '浅粉', '#f8bbd0'], ['P22', '棕', '#7b4a2e'], ['P23', '浅棕', '#c9a07a'], ['P24', '肤色', '#f3c9a5']
   ];
   var BEAD36_DEFS = BEAD24_DEFS.concat([
@@ -729,6 +741,73 @@ window.__bootCraft = function () {
     }
     res.sort(function (a, b) { return b.n - a.n; });
     return res;
+  }
+
+  function selectPaletteSubset(palette, rArr, gArr, bArr, blank, nCells, k) {
+    if (!palette || palette.length <= k) return palette;
+    var total = 0, c;
+    for (c = 0; c < nCells; c++) if (!blank[c]) total++;
+    if (!total) return palette;
+    var step = Math.max(1, Math.floor(total / 4500));
+    var samples = [], count = 0;
+    for (c = 0; c < nCells; c++) {
+      if (blank[c]) continue;
+      if (count % step === 0) samples.push(rgbByteToLab(rArr[c], gArr[c], bArr[c]));
+      count++;
+    }
+    if (!samples.length) return palette;
+    k = Math.max(2, Math.min(k, palette.length, samples.length));
+    var centers = [samples[0].slice()];
+    while (centers.length < k) {
+      var best = null, bestD = -1;
+      var stride = Math.max(1, Math.floor(samples.length / 2000));
+      for (var si = 0; si < samples.length; si += stride) {
+        var sp = samples[si];
+        var minD = Infinity;
+        for (var ci = 0; ci < centers.length; ci++) {
+          var ct = centers[ci];
+          var d = (ct[0] - sp[0]) * (ct[0] - sp[0]) + (ct[1] - sp[1]) * (ct[1] - sp[1]) + (ct[2] - sp[2]) * (ct[2] - sp[2]);
+          if (d < minD) minD = d;
+        }
+        if (minD > bestD) { bestD = minD; best = sp; }
+      }
+      if (!best) break;
+      centers.push(best.slice());
+    }
+    var sums;
+    for (var it = 0; it < 10; it++) {
+      sums = centers.map(function () { return [0, 0, 0, 0]; });
+      var stride2 = Math.max(1, Math.floor(samples.length / 4000));
+      for (var j = 0; j < samples.length; j += stride2) {
+        var s2 = samples[j];
+        var bi = 0, bd = Infinity;
+        for (var c2 = 0; c2 < centers.length; c2++) {
+          var c3 = centers[c2];
+          var dd = (c3[0] - s2[0]) * (c3[0] - s2[0]) + (c3[1] - s2[1]) * (c3[1] - s2[1]) + (c3[2] - s2[2]) * (c3[2] - s2[2]);
+          if (dd < bd) { bd = dd; bi = c2; }
+        }
+        sums[bi][0] += s2[0]; sums[bi][1] += s2[1]; sums[bi][2] += s2[2]; sums[bi][3]++;
+      }
+      for (var c4 = 0; c4 < centers.length; c4++) {
+        if (sums[c4][3] > 0) centers[c4] = [sums[c4][0] / sums[c4][3], sums[c4][1] / sums[c4][3], sums[c4][2] / sums[c4][3]];
+      }
+    }
+    var chosen = {};
+    centers.forEach(function (cc) {
+      var bestI = 0, bestDist = Infinity;
+      for (var pi = 0; pi < palette.length; pi++) {
+        var pe = palette[pi];
+        if (!pe.rgb) pe.rgb = hexToRgb(pe.hex);
+        if (!pe.lab) pe.lab = rgbByteToLab(pe.rgb[0], pe.rgb[1], pe.rgb[2]);
+        var L = pe.lab;
+        var dl = cc[0] - L[0], da = cc[1] - L[1], db = cc[2] - L[2];
+        var dist = dl * dl + da * da + db * db;
+        if (dist < bestDist) { bestDist = dist; bestI = pi; }
+      }
+      chosen[bestI] = 1;
+    });
+    var subset = palette.filter(function (pc, idx) { return chosen[idx]; });
+    return subset.length >= 2 ? subset : palette;
   }
 
   // ---------- 裁剪与源图缓存 ----------
@@ -1098,6 +1177,14 @@ window.__bootCraft = function () {
       var conF = p.contrast >= 0 ? (1 + (p.contrast || 0) / 100 * 1.5) : (1 + (p.contrast || 0) / 100 * 0.9);
       var satF = 1 + (p.saturation || 0) / 100;
       var gamma = p.gamma || 1;
+      var sampleMode = p.sample || 'area';
+      var bgMode = p.bgMode || 'keep';
+      function maskAtSource(x, y) {
+        if (!mask) return true;
+        var mx = Math.min(mask.w - 1, Math.max(0, Math.floor(x / src.w * mask.w)));
+        var my = Math.min(mask.h - 1, Math.max(0, Math.floor(y / src.h * mask.h)));
+        return mask.data[my * mask.w + mx] === 1;
+      }
       var gy, gx;
       for (gy = 0; gy < H; gy++) {
         var sy0 = Math.max(0, Math.floor(cy0 + gy / H * chh));
@@ -1107,27 +1194,50 @@ window.__bootCraft = function () {
           var sx1 = Math.min(src.w, Math.max(sx0 + 1, Math.ceil(cx0 + (gx + 1) / W * cw)));
           var area = Math.max(1, (sx1 - sx0) * (sy1 - sy0));
           var idx = gy * W + gx;
-          var rr = integralRect(src.intR, src.w, src.h, sx0, sy0, sx1, sy1) / area;
-          var gg = integralRect(src.intG, src.w, src.h, sx0, sy0, sx1, sy1) / area;
-          var bb = integralRect(src.intB, src.w, src.h, sx0, sy0, sx1, sy1) / area;
           var isBlank = false;
-          if (p.bgMode === 'alpha') {
-            var avgA = integralRect(src.intA, src.w, src.h, sx0, sy0, sx1, sy1) / area;
-            if (avgA < 128) isBlank = true;
-          } else if (p.bgMode === 'white') {
-            if (rr > 238 && gg > 238 && bb > 238) isBlank = true;
-          } else if (p.bgMode === 'cutout' && mask) {
-            var mx0 = Math.floor(sx0 / src.w * mask.w);
-            var my0 = Math.floor(sy0 / src.h * mask.h);
-            var mx1 = Math.max(mx0 + 1, Math.ceil(sx1 / src.w * mask.w));
-            var my1 = Math.max(my0 + 1, Math.ceil(sy1 / src.h * mask.h));
-            mx0 = Math.max(0, Math.min(mask.w - 1, mx0));
-            my0 = Math.max(0, Math.min(mask.h - 1, my0));
-            mx1 = Math.max(mx0 + 1, Math.min(mask.w, mx1));
-            my1 = Math.max(my0 + 1, Math.min(mask.h, my1));
-            var mArea = (mx1 - mx0) * (my1 - my0);
-            var frac = integralRect(mask.intMask, mask.w, mask.h, mx0, my0, mx1, my1) / mArea;
-            if (frac < 0.5) isBlank = true;
+          var rr = 255, gg = 255, bb = 255;
+          if (bgMode === 'keep' && sampleMode === 'area') {
+            rr = integralRect(src.intR, src.w, src.h, sx0, sy0, sx1, sy1) / area;
+            gg = integralRect(src.intG, src.w, src.h, sx0, sy0, sx1, sy1) / area;
+            bb = integralRect(src.intB, src.w, src.h, sx0, sy0, sx1, sy1) / area;
+          } else {
+            var validCount = 0, sumR = 0, sumG = 0, sumB = 0;
+            var buckets = sampleMode === 'dominant' ? {} : null;
+            for (var py = sy0; py < sy1; py++) {
+              for (var px = sx0; px < sx1; px++) {
+                var si = py * src.w + px;
+                var pr = src.r[si], pg = src.g[si], pb = src.b[si];
+                var valid = true;
+                if (bgMode === 'alpha') valid = src.a[si] >= 128;
+                else if (bgMode === 'white') valid = !(pr > 238 && pg > 238 && pb > 238);
+                else if (bgMode === 'cutout') valid = maskAtSource(px, py);
+                if (!valid) continue;
+                validCount++;
+                if (sampleMode === 'dominant') {
+                  var bkey = ((pr >> 3) << 10) | ((pg >> 3) << 5) | (pb >> 3);
+                  var bk = buckets[bkey];
+                  if (!bk) buckets[bkey] = [1, pr, pg, pb];
+                  else { bk[0]++; bk[1] += pr; bk[2] += pg; bk[3] += pb; }
+                } else {
+                  sumR += pr; sumG += pg; sumB += pb;
+                }
+              }
+            }
+            if (bgMode !== 'keep' && validCount / area < 0.5) isBlank = true;
+            else if (validCount === 0) isBlank = true;
+            if (!isBlank) {
+              if (sampleMode === 'dominant') {
+                var bestB = null;
+                for (var bk2 in buckets) {
+                  if (!bestB || buckets[bk2][0] > bestB[0]) bestB = buckets[bk2];
+                }
+                if (bestB && bestB[0] > 0) {
+                  rr = bestB[1] / bestB[0]; gg = bestB[2] / bestB[0]; bb = bestB[3] / bestB[0];
+                }
+              } else if (validCount > 0) {
+                rr = sumR / validCount; gg = sumG / validCount; bb = sumB / validCount;
+              }
+            }
           }
           if (isBlank) {
             blank[idx] = 1;
@@ -1168,6 +1278,9 @@ window.__bootCraft = function () {
         if (!c.rgb) c.rgb = hexToRgb(c.hex);
         if (!c.lab) c.lab = rgbByteToLab(c.rgb[0], c.rgb[1], c.rgb[2]);
       });
+      if (p.paletteId !== 'auto' && p.maxColors && p.maxColors > 0 && palette.length > p.maxColors) {
+        palette = selectPaletteSubset(palette, rArr, gArr, bArr, blank, nCells, p.maxColors);
+      }
       var cells = new Int16Array(nCells);
       var dither = p.dither || 'none';
       var strength = Math.max(0, Math.min(100, p.strength === undefined ? 100 : p.strength)) / 100;
@@ -1272,6 +1385,41 @@ window.__bootCraft = function () {
         for (var ej = 0; ej < nCells; ej++) {
           if (edgeMap[ej] && !blank[ej]) cells[ej] = darkIdx;
         }
+      }
+      // 去孤立杂点：仅清理与周围主色接近的单个异色珠（保留眼睛等对比细节）
+      if (p.speckle !== false && dither === 'none') {
+        var outCells = cells.slice();
+        for (var sy2 = 1; sy2 < H - 1; sy2++) {
+          for (var sx2 = 1; sx2 < W - 1; sx2++) {
+            var ii2 = sy2 * W + sx2;
+            var ci2 = cells[ii2];
+            if (ci2 < 0) continue;
+            var same = 0;
+            var freq = {};
+            for (var dy2 = -1; dy2 <= 1; dy2++) {
+              for (var dx2 = -1; dx2 <= 1; dx2++) {
+                if (!dx2 && !dy2) continue;
+                var ni2 = (sy2 + dy2) * W + (sx2 + dx2);
+                var nc2 = cells[ni2];
+                if (nc2 < 0) continue;
+                if (nc2 === ci2) same++;
+                else freq[nc2] = (freq[nc2] || 0) + 1;
+              }
+            }
+            if (same === 0) {
+              var domC = -1, domN = 0;
+              for (var fk in freq) {
+                if (freq[fk] > domN) { domN = freq[fk]; domC = Number(fk); }
+              }
+              if (domC >= 0 && domN >= 3) {
+                var lc = palette[ci2].lab, ld = palette[domC].lab;
+                var ddl = lc[0] - ld[0], dda = lc[1] - ld[1], ddb = lc[2] - ld[2];
+                if (ddl * ddl + dda * dda + ddb * ddb < 28 * 28) outCells[ii2] = domC;
+              }
+            }
+          }
+        }
+        cells = outCells;
       }
       var counts = new Int32Array(palette.length);
       for (var ci = 0; ci < nCells; ci++) { if (cells[ci] >= 0) counts[cells[ci]]++; }
@@ -1626,6 +1774,10 @@ window.__bootCraft = function () {
     if (aidaRow) aidaRow.style.display = p.craft === 'cross' ? 'flex' : 'none';
     var autoRow = document.getElementById('patAutoKRow');
     if (autoRow) autoRow.style.display = p.paletteId === 'auto' ? 'flex' : 'none';
+    var maxRow = document.getElementById('patMaxColorsRow');
+    if (maxRow) maxRow.style.display = p.paletteId === 'auto' ? 'none' : 'flex';
+    var maxHint = document.getElementById('patMaxColorsHint');
+    if (maxHint) maxHint.style.display = p.paletteId === 'auto' ? 'none' : 'block';
     var customRow = document.getElementById('patCustomRow');
     if (customRow) customRow.style.display = p.paletteId === 'custom' ? 'flex' : 'none';
     var customBtnRow = document.getElementById('patCustomApplyRow');
@@ -1651,6 +1803,10 @@ window.__bootCraft = function () {
     setV('patGridW', p.gridW); setT('patGridWVal', String(Math.round(p.gridW)));
     setV('patPalette', p.paletteId);
     setV('patAutoK', p.autoK); setT('patAutoKVal', String(Math.round(p.autoK)));
+    setV('patMaxColors', p.maxColors === undefined ? 12 : p.maxColors); setT('patMaxColorsVal', String(Math.round(p.maxColors === undefined ? 12 : p.maxColors)));
+    setV('patSample', p.sample || 'area');
+    var spk = document.getElementById('patSpeckle');
+    if (spk) spk.checked = p.speckle !== false;
     var ct = document.getElementById('patCustom');
     if (ct) ct.value = p.customPalette || '';
     setV('patBgMode', p.bgMode);
@@ -1783,6 +1939,7 @@ window.__bootCraft = function () {
     bindPatRange('patZoom', 'patZoomVal', 'zoom', 2);
     bindPatRange('patGridW', 'patGridWVal', 'gridW', 0);
     bindPatRange('patAutoK', 'patAutoKVal', 'autoK', 0);
+    bindPatRange('patMaxColors', 'patMaxColorsVal', 'maxColors', 0);
     bindPatRange('patBright', 'patBrightVal', 'brightness', 0);
     bindPatRange('patContrast', 'patContrastVal', 'contrast', 0);
     bindPatRange('patSat', 'patSatVal', 'saturation', 0);
@@ -1806,6 +1963,7 @@ window.__bootCraft = function () {
     bindPatSelect('patAida', 'aida');
     bindPatSelect('patPalette', 'paletteId');
     bindPatSelect('patBgMode', 'bgMode');
+    bindPatSelect('patSample', 'sample');
     bindPatSelect('patDither', 'dither');
     bindPatSelect('patShape', 'shape', function () {
       if (patternActive) { buildPatternVoxel(); applyToolVisibility(); }
@@ -1814,6 +1972,11 @@ window.__bootCraft = function () {
     var edgeEl = document.getElementById('patEdge');
     if (edgeEl) edgeEl.addEventListener('change', function () {
       state.pattern.edge = !!edgeEl.checked;
+      generatePattern(); saveState(); commitHistory();
+    });
+    var speckleEl = document.getElementById('patSpeckle');
+    if (speckleEl) speckleEl.addEventListener('change', function () {
+      state.pattern.speckle = !!speckleEl.checked;
       generatePattern(); saveState(); commitHistory();
     });
     var customBtn = document.getElementById('patCustomBtn');
