@@ -1,0 +1,2766 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>造物工具专栏 · 拼豆图纸 &amp; 3D 摆件</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe6f2;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  @supports (height: 100dvh) { body { height: 100dvh; } }
+  #loading { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; background: #bfe6f2;
+    color: #4c6a75; font-size: 14px; transition: opacity .22s; }
+  #loading.hide { opacity: 0; pointer-events: none; }
+  #loading .spinner { width: 42px; height: 42px; border-radius: 50%; border: 4px solid rgba(255,255,255,.65);
+    border-top-color: #ffb84d; animation: spin .8s linear infinite; }
+  #loading.err .spinner { display: none; }
+  #loading button { border: 0; border-radius: 999px; padding: 8px 18px; background: #ffb84d;
+    color: #5a3c12; font-weight: 600; font-size: 13px; cursor: pointer; display: none; font-family: inherit; }
+  #loading.err button { display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #shell { display: flex; height: 100%; }
+  #sidebar { width: 214px; flex: none; display: flex; flex-direction: column; padding: 14px 10px 12px;
+    background: rgba(255,255,255,.9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border-right: 1px solid rgba(0,0,0,.05); z-index: 6; }
+  .brand { display: flex; gap: 8px; align-items: center; padding: 2px 6px 12px; }
+  .brand .logo { font-size: 26px; line-height: 1; }
+  .brand b { display: block; font-size: 15px; color: #51463c; letter-spacing: .3px; }
+  .brand small { display: block; font-size: 10px; color: #9a8f82; margin-top: 2px; }
+  nav { display: flex; flex-direction: column; gap: 6px; }
+  .nav-btn { display: flex; align-items: center; gap: 8px; border: 0; background: transparent; text-align: left;
+    padding: 9px 8px; border-radius: 12px; cursor: pointer; color: #5f5448; font-family: inherit; width: 100%; }
+  .nav-btn .ico { font-size: 20px; line-height: 1; flex: none; }
+  .nav-btn b { display: block; font-size: 13px; }
+  .nav-btn small { display: block; font-size: 10px; color: #9b9083; margin-top: 2px; line-height: 1.3; }
+  .nav-btn:hover { background: #f5efe6; }
+  .nav-btn.active { background: #ffb84d; color: #5a3c12; }
+  .nav-btn.active small { color: #7a5a25; }
+  .side-foot { margin-top: auto; padding: 8px 6px 0; font-size: 11px; color: #7c7062; border-top: 1px dashed #e7dfd3; }
+  .side-foot label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .side-foot input { accent-color: #ffb84d; margin: 0; }
+  .side-foot .ver { margin-top: 6px; font-size: 10px; color: #b0a596; }
+  #controls { width: 342px; flex: none; background: rgba(255,255,255,.93); -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px); overflow-y: auto; padding: 12px 14px; color: #51463c; font-size: 13px;
+    user-select: none; z-index: 5; border-right: 1px solid rgba(0,0,0,.05); }
+  #controls::-webkit-scrollbar { width: 5px; }
+  #controls::-webkit-scrollbar-thumb { background: #d9cfc0; border-radius: 4px; }
+  .tool-panel { display: none; padding-bottom: 12px; }
+  .tool-panel.active { display: block; }
+  .panel-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .intro { font-size: 12px; color: #8a7f73; line-height: 1.5; margin-bottom: 10px; }
+  .tool-card { display: flex; gap: 10px; background: #faf6ef; border: 1px solid #eee6da; border-radius: 14px;
+    padding: 11px 12px; margin-bottom: 10px; }
+  .tool-card .tc-ico { font-size: 26px; line-height: 1; flex: none; }
+  .tool-card b { font-size: 14px; display: block; margin-bottom: 4px; color: #51463c; }
+  .tool-card p { margin: 0 0 8px; font-size: 11.5px; color: #85796b; line-height: 1.5; }
+  .upcoming { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #e7dfd3; }
+  .up-title { font-size: 12px; font-weight: 600; color: #7a6e5f; margin-bottom: 6px; }
+  .up-item { font-size: 11.5px; color: #a39889; padding: 4px 0; }
+  .sec { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e7dfd3; }
+  .sec:first-child { margin-top: 2px; border-top: 0; padding-top: 0; }
+  .sec h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: #7a6e5f; letter-spacing: .3px; }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+  .row > label.lbl, .row > span.lbl { width: 62px; flex: none; color: #8a7f73; font-size: 12px; }
+  .row input[type=range] { flex: 1; min-width: 0; accent-color: #ffb84d; height: 16px; }
+  .row .val { width: 34px; text-align: right; font-variant-numeric: tabular-nums; color: #6b5f52; font-size: 11px; flex: none; }
+  select, input[type=text], input[type=number], textarea {
+    width: 100%; padding: 6px 8px; border: 1px solid #e5ddd1; border-radius: 9px; background: #fffdf9;
+    color: #51463c; font-size: 12px; font-family: inherit; outline: none; }
+  select:focus, input:focus, textarea:focus { border-color: #ffb84d; }
+  textarea { resize: vertical; min-height: 54px; line-height: 1.45; }
+  .row select, .row input { flex: 1; }
+  .btn { border: 0; border-radius: 999px; padding: 7px 12px; background: #ffb84d; color: #5a3c12;
+    font-weight: 600; font-size: 12px; cursor: pointer; font-family: inherit; transition: background .15s; }
+  .btn:hover { background: #ffa922; }
+  .btn.ghost { background: #f2ede6; color: #6b5d4d; }
+  .btn.ghost:hover { background: #e9e1d4; }
+  .btn.small { padding: 5px 10px; font-size: 11px; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+  .checks label { display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 12px; color: #5f5448; }
+  .checks input { accent-color: #ffb84d; margin: 0; }
+  .hintline { margin-top: 5px; font-size: 11px; color: #9b9083; line-height: 1.45; }
+  #patCrop, #ornPreview { display: block; width: 100%; height: auto; aspect-ratio: 512 / 240; margin-top: 7px;
+    border-radius: 10px; background: #f3eee6; border: 1px solid #e7dfd3; }
+  #patCrop { cursor: move; touch-action: none; }
+  #patPreview { display: block; width: 100%; height: auto; margin-top: 7px; border-radius: 10px;
+    background: #f3eee6; border: 1px solid #e7dfd3; }
+  .pat-view.active { background: #ffb84d !important; color: #5a3c12 !important; font-weight: 600; }
+  .pat-legend { display: flex; flex-direction: column; gap: 4px; margin-top: 7px; max-height: 190px; overflow-y: auto; }
+  .pat-leg-item { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #5f5448; padding: 2px 0; }
+  .pat-leg-sw { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(0,0,0,.12); flex: none;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; }
+  .pat-leg-code { font-weight: 600; min-width: 34px; }
+  .pat-leg-name { flex: 1; color: #8a7f73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pat-leg-count { font-variant-numeric: tabular-nums; color: #6b5f52; }
+  #stage { flex: 1; position: relative; min-width: 0; overflow: hidden; }
+  #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .empty-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    background: rgba(255,255,255,.88); padding: 12px 18px; border-radius: 14px; font-size: 13px;
+    color: #5a4a3a; pointer-events: none; box-shadow: 0 6px 20px rgba(60,90,100,.15); display: none;
+    max-width: 80%; text-align: center; line-height: 1.5; }
+  #toast { position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%) translateY(8px);
+    padding: 8px 16px; border-radius: 999px; background: rgba(60, 52, 42, .88); color: #fff;
+    font-size: 12px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 30;
+    white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .modal { position: fixed; inset: 0; z-index: 60; background: rgba(30, 38, 44, .62); display: none;
+    align-items: center; justify-content: center; padding: 16px; }
+  .modal.show { display: flex; }
+  .modal-box { background: #fff; border-radius: 16px; width: min(94vw, 1100px); height: min(92vh, 900px);
+    display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.3); }
+  .modal-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px;
+    font-size: 13px; font-weight: 600; color: #51463c; border-bottom: 1px solid #eee6db; flex: none; gap: 8px; }
+  .modal-bar button { border: 0; border-radius: 8px; padding: 6px 12px; background: #f2ede6; color: #6b5d4d;
+    font-size: 12px; cursor: pointer; font-family: inherit; margin-left: 4px; }
+  .modal-body { flex: 1; overflow: auto; background: #f7f3ec; padding: 12px; text-align: center; }
+  .modal-body canvas { display: block; margin: 0 auto; background: #fff; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+  .modal-body canvas.zoomed { max-width: none !important; }
+  #sheetHandle, #sheetClose, #sheetToggle { display: none; }
+  @media (max-width: 820px), (pointer: coarse) and (max-width: 1024px) {
+    #shell { display: block; }
+    #sidebar { width: 100%; height: auto; flex-direction: row; align-items: center; gap: 6px;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px; border-right: 0;
+      border-bottom: 1px solid rgba(0,0,0,.06); overflow-x: auto; position: relative; z-index: 12; }
+    .brand { padding: 0 4px 0 0; flex: none; gap: 5px; }
+    .brand small { display: none; }
+    .brand b { font-size: 13px; white-space: nowrap; }
+    .brand .logo { font-size: 20px; }
+    nav { flex-direction: row; gap: 4px; }
+    .nav-btn { padding: 7px 10px; white-space: nowrap; width: auto; }
+    .nav-btn small { display: none; }
+    .nav-btn .ico { font-size: 16px; }
+    .side-foot { display: none; }
+    #stage { position: fixed; inset: 0; z-index: 1; }
+    #controls { position: fixed; left: 0; right: 0; bottom: 0; width: 100%;
+      max-height: 66vh; max-height: 66dvh; border-radius: 22px 22px 0 0; border-right: 0;
+      padding: 4px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+      transform: translateY(115%); transition: transform .26s cubic-bezier(.2, .8, .25, 1);
+      box-shadow: 0 -8px 30px rgba(40, 60, 70, .2); z-index: 20; }
+    body.sheet-open #controls { transform: translateY(0); }
+    #sheetHandle { display: flex; justify-content: center; padding: 8px 0 6px; cursor: pointer; position: sticky; top: 0; }
+    #sheetHandle span { width: 44px; height: 5px; border-radius: 999px; background: #d9cfc0; }
+    #sheetClose { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
+      border: 0; border-radius: 50%; background: #f2ede6; color: #6b5d4d; font-size: 16px;
+      position: absolute; right: 12px; top: 8px; z-index: 2; cursor: pointer; }
+    #sheetToggle { display: inline-flex; align-items: center; gap: 6px; position: fixed; right: 14px;
+      bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 25; border: 0; border-radius: 999px;
+      padding: 12px 18px; background: #ffb84d; color: #5a3c12; font-weight: 700; font-size: 14px;
+      box-shadow: 0 6px 18px rgba(90, 60, 18, .28); font-family: inherit; }
+    body.sheet-open #sheetToggle { display: none; }
+    .row { margin-top: 10px; gap: 10px; }
+    .row > label.lbl, .row > span.lbl { width: 64px; font-size: 13px; }
+    .row input[type=range] { height: 28px; }
+    select, input[type=text], input[type=number], textarea { font-size: 16px; padding: 9px 10px; border-radius: 11px; }
+    .btn { padding: 10px 16px; font-size: 13px; }
+    .btn.small { padding: 8px 12px; font-size: 12px; }
+    .checks label { font-size: 14px; padding: 4px 0; }
+    .checks input { width: 18px; height: 18px; }
+    .pat-leg-item { font-size: 12px; }
+    .modal-box { width: 100%; height: 94vh; }
+    #toast { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+  }
+</style>
+</head>
+<body>
+<div id="loading"><div class="spinner"></div><div id="loadingText">正在加载 3D 引擎…</div><button id="loadingRetry">重新加载</button></div>
+<div id="shell">
+  <aside id="sidebar">
+    <div class="brand"><span class="logo">🧰</span><div><b>造物工具专栏</b><small>图片 → 图纸 · 3D 打印</small></div></div>
+    <nav>
+      <button class="nav-btn active" id="navHome" data-tool="home"><span class="ico">🏠</span><span><b>专栏首页</b><small>工具入口与介绍</small></span></button>
+      <button class="nav-btn" id="navPattern" data-tool="pattern"><span class="ico">🧩</span><span><b>图纸工坊</b><small>拼豆 / 十字绣 / 3D 体素</small></span></button>
+      <button class="nav-btn" id="navOrnament" data-tool="ornament"><span class="ico">🧸</span><span><b>3D 摆件工坊</b><small>照片 → 充气浮雕 → STL/GLB</small></span></button>
+    </nav>
+    <div class="side-foot">
+      <label><input type="checkbox" id="autoSpin" checked> 自动旋转</label>
+      <div class="ver">纯前端离线 · Three.js</div>
+    </div>
+  </aside>
+  <section id="controls">
+    <div id="sheetHandle"><span></span></div>
+    <button id="sheetClose" title="收起面板">✕</button>
+
+    <!-- 首页 -->
+    <div id="panelHome" class="tool-panel active">
+      <div class="panel-title">造物工具专栏</div>
+      <div class="intro">选一个工具开始：所有计算、图纸生成和导出都在浏览器本地完成，不需要上传服务器。</div>
+      <div class="tool-card">
+        <div class="tc-ico">🧩</div>
+        <div class="tc-body"><b>拼豆 / 十字绣图纸工坊</b>
+          <p>上传照片 → 裁剪、降采样、限色抖动 → 带符号和色号清单的图纸 → PNG / A4 打印 / CSV，右侧实时 3D 体素预览。</p>
+          <button class="btn small" id="btnOpenPattern" data-open="pattern">进入图纸工坊</button></div>
+      </div>
+      <div class="tool-card">
+        <div class="tc-ico">🧸</div>
+        <div class="tc-body"><b>图转 3D 摆件工坊</b>
+          <p>自动抠出主体轮廓 → 距离场充气成软胶挂件 / 浮雕 → 原图颜色 3D 预览 → 导出水密 STL / 彩色 GLB。</p>
+          <button class="btn small" id="btnOpenOrnament" data-open="ornament">进入摆件工坊</button></div>
+      </div>
+      <div class="upcoming">
+        <div class="up-title">即将上线</div>
+        <div class="up-item">💡 透光浮雕小夜灯 STL（开发中）</div>
+        <div class="up-item">🔤 文字 3D 名牌 / 钥匙扣（开发中）</div>
+        <div class="up-item">🎨 数字油画 / 涂色线稿（开发中）</div>
+      </div>
+    </div>
+
+    <!-- 图纸工坊 -->
+    <div id="panelPattern" class="tool-panel">
+      <div class="panel-title">🧩 拼豆 / 十字绣图纸工坊</div>
+      <div class="sec">
+        <h4>图片</h4>
+        <div class="btns">
+          <button class="btn" id="patPickBtn">选择图片</button>
+        </div>
+        <canvas id="patCrop" width="512" height="240"></canvas>
+        <div class="hintline">在裁剪框内拖动可移动取景，或用缩放滑块调整范围。</div>
+        <div class="row"><label class="lbl">裁剪比例</label>
+          <select id="patCropAspect">
+            <option value="auto">原比例</option>
+            <option value="1:1">方形 1:1</option>
+            <option value="4:3">横版 4:3</option>
+            <option value="3:4">竖版 3:4</option>
+          </select>
+        </div>
+        <div class="row"><label class="lbl">缩放</label><input type="range" id="patZoom" min="1" max="3" step="0.05"><span class="val" id="patZoomVal">1.00</span></div>
+      </div>
+      <div class="sec">
+        <h4>尺寸与色卡</h4>
+        <div class="row"><label class="lbl">工艺</label>
+          <select id="patCraft">
+            <option value="bead">拼豆</option>
+            <option value="cross">十字绣</option>
+          </select>
+        </div>
+        <div class="row"><label class="lbl">宽度(格)</label><input type="range" id="patGridW" min="16" max="120" step="1"><span class="val" id="patGridWVal">40</span></div>
+        <div class="row" id="patBeadSizeRow"><label class="lbl">珠子规格</label>
+          <select id="patBeadSize">
+            <option value="5">5mm 标准</option>
+            <option value="2.6">2.6mm 迷你</option>
+          </select>
+        </div>
+        <div class="row" id="patAidaRow"><label class="lbl">绣布</label>
+          <select id="patAida">
+            <option value="14">Aida 14CT</option>
+            <option value="16">Aida 16CT</option>
+            <option value="18">Aida 18CT</option>
+          </select>
+        </div>
+        <div class="row" style="margin-top:7px">
+          <button class="btn small ghost" id="patPreset29">29×29 单板</button>
+          <button class="btn small ghost" id="patPreset52">52×52 大板</button>
+          <button class="btn small ghost" id="patPreset80">80 格宽</button>
+        </div>
+        <div class="row"><label class="lbl">色卡</label>
+          <select id="patPalette">
+            <option value="bead24">拼豆 24 色</option>
+            <option value="bead36">拼豆 36 色</option>
+            <option value="dmc">十字绣 DMC 常用色</option>
+            <option value="auto">自动取色</option>
+            <option value="custom">自定义色卡</option>
+          </select>
+        </div>
+        <div class="row" id="patAutoKRow"><label class="lbl">自动色数</label><input type="range" id="patAutoK" min="4" max="32" step="1"><span class="val" id="patAutoKVal">12</span></div>
+        <div class="row" id="patCustomRow" style="display:none"><textarea id="patCustom" placeholder="色号,名称,#RRGGBB&#10;每行一个颜色，例如：&#10;A1,主色,#d62828"></textarea></div>
+        <div class="btns" id="patCustomApplyRow" style="display:none"><button class="btn small" id="patCustomBtn">应用自定义色卡</button></div>
+      </div>
+      <div class="sec">
+        <h4>背景与效果</h4>
+        <div class="row"><label class="lbl">背景处理</label>
+          <select id="patBgMode">
+            <option value="keep">保留整图</option>
+            <option value="alpha">透明像素留空</option>
+            <option value="cutout">自动抠图留空</option>
+            <option value="white">纯白背景留空</option>
+          </select>
+        </div>
+        <div class="row"><label class="lbl">亮度</label><input type="range" id="patBright" min="-100" max="100" step="1"><span class="val" id="patBrightVal">0</span></div>
+        <div class="row"><label class="lbl">对比度</label><input type="range" id="patContrast" min="-100" max="100" step="1"><span class="val" id="patContrastVal">0</span></div>
+        <div class="row"><label class="lbl">饱和度</label><input type="range" id="patSat" min="-100" max="100" step="1"><span class="val" id="patSatVal">0</span></div>
+        <div class="row"><label class="lbl">Gamma</label><input type="range" id="patGamma" min="0.5" max="2" step="0.05"><span class="val" id="patGammaVal">1.00</span></div>
+        <div class="row"><label class="lbl">抖动</label>
+          <select id="patDither">
+            <option value="none">无（干净色块）</option>
+            <option value="fs">Floyd–Steinberg</option>
+            <option value="atkinson">Atkinson</option>
+            <option value="bayer">Bayer 4×4</option>
+          </select>
+        </div>
+        <div class="row"><label class="lbl">抖动强度</label><input type="range" id="patStrength" min="0" max="100" step="5"><span class="val" id="patStrengthVal">100</span></div>
+        <div class="checks"><label><input type="checkbox" id="patEdge"> 轮廓勾边（最暗色）</label></div>
+      </div>
+      <div class="sec">
+        <h4>图纸预览</h4>
+        <div class="btns">
+          <button class="btn small ghost pat-view active" id="patViewColor">彩色</button>
+          <button class="btn small ghost pat-view" id="patViewSymbol">符号</button>
+          <button class="btn small ghost pat-view" id="patViewPrint">打印线稿</button>
+          <button class="btn small" id="patZoomBtn">放大查看</button>
+        </div>
+        <canvas id="patPreview" width="512" height="320"></canvas>
+        <div id="patStats" class="hintline"></div>
+        <div id="patLegend" class="pat-legend"></div>
+      </div>
+      <div class="sec">
+        <h4>3D 与导出</h4>
+        <div class="row"><label class="lbl">3D 形状</label>
+          <select id="patShape"><option value="cube">体素方块</option><option value="bead">拼豆圆柱</option></select>
+        </div>
+        <div class="btns">
+          <button class="btn small" id="patPngBtn">下载图纸 PNG</button>
+          <button class="btn small ghost" id="patPrintBtn">打印图纸 (A4)</button>
+          <button class="btn small ghost" id="patCsvBtn">导出清单 CSV</button>
+        </div>
+        <div class="hintline">图纸 PNG 包含网格、刻度、图例与色号清单；打印版按 A4 纸宽自动缩放；右侧可拖动旋转看 3D 体素。</div>
+      </div>
+    </div>
+
+    <!-- 3D 摆件工坊 -->
+    <div id="panelOrnament" class="tool-panel">
+      <div class="panel-title">🧸 图转 3D 摆件工坊</div>
+      <div class="sec">
+        <h4>图片与抠图</h4>
+        <div class="btns">
+          <button class="btn" id="ornPickBtn">选择图片</button>
+        </div>
+        <canvas id="ornPreview" width="512" height="240"></canvas>
+        <div class="checks" style="margin-top:8px"><label><input type="checkbox" id="ornCutoutOn" checked> 自动抠图（去背景）</label></div>
+        <div class="row"><label class="lbl">抠图容差</label><input type="range" id="ornCutoutTol" min="8" max="90" step="1"><span class="val" id="ornCutoutTolVal">42</span></div>
+        <div class="hintline">在预览中查看抠图结果；背景复杂时可调节容差或关闭自动抠图（用整张图做方形浮雕）。</div>
+      </div>
+      <div class="sec">
+        <h4>造型与厚度</h4>
+        <div class="row"><label class="lbl">厚度</label><input type="range" id="ornThick" min="0.06" max="0.6" step="0.02" value="0.24"><span class="val" id="ornThickVal">0.24</span></div>
+        <div class="row"><label class="lbl">充气</label><input type="range" id="ornInflate" min="0" max="1" step="0.05" value="0.6"><span class="val" id="ornInflateVal">0.60</span></div>
+        <div id="ornStatus" class="hintline" style="background:#f7f3ec;border-radius:9px;padding:7px 9px;margin-top:8px;">抠出主体后，按轮廓充气生成带原图颜色的软胶挂件 / 浮雕。</div>
+      </div>
+      <div class="sec">
+        <h4>导出</h4>
+        <div class="row"><label class="lbl">高度(mm)</label><input type="number" id="heightMM" value="120" min="30" max="400" step="1"></div>
+        <div class="checks"><label><input type="checkbox" id="stlZUp" checked> STL 使用 Z-up（适合 3D 打印）</label></div>
+        <div class="btns">
+          <button class="btn" id="ornStlBtn">导出摆件 STL</button>
+          <button class="btn ghost" id="ornGlbBtn">导出摆件 GLB（带颜色）</button>
+        </div>
+        <div class="hintline">STL 为单色几何体可用于切片打印；GLB 带原图顶点颜色，可在 3D 软件中查看或彩色打印。</div>
+      </div>
+    </div>
+  </section>
+  <main id="stage">
+    <div id="emptyHint" class="empty-hint"></div>
+  </main>
+</div>
+<div id="sheetToggle">🎨 打开设置</div>
+<div id="toast"></div>
+<div id="patModal" class="modal">
+  <div class="modal-box">
+    <div class="modal-bar"><span>图纸预览</span><div><button id="patModalFit">100%</button><button id="patModalClose">✕</button></div></div>
+    <div class="modal-body" id="patModalBody"></div>
+  </div>
+</div>
+<input type="file" id="patFile" accept="image/*" style="display:none">
+<input type="file" id="ornFile" accept="image/*" style="display:none">
+
+<script>
+window.__bootCraft = function () {
+  'use strict';
+  var STORAGE_KEY = 'craft-tools-pattern-v1';
+  var DEFAULT_PAT = {
+    craft: 'bead', beadSize: '5', aida: '16', gridW: 40, cropAspect: 'auto', zoom: 1, cx: 0.5, cy: 0.5,
+    paletteId: 'bead24', autoK: 12, customPalette: '', bgMode: 'keep', brightness: 0, contrast: 0, saturation: 0,
+    gamma: 1, dither: 'none', strength: 100, edge: false, view: 'color', shape: 'cube'
+  };
+  var state = { pattern: JSON.parse(JSON.stringify(DEFAULT_PAT)) };
+  try {
+    var savedPat = null;
+    try { savedPat = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+    if (savedPat) {
+      var parsedPat = JSON.parse(savedPat);
+      if (parsedPat && typeof parsedPat === 'object') {
+        Object.keys(DEFAULT_PAT).forEach(function (k) { if (parsedPat[k] !== undefined) state.pattern[k] = parsedPat[k]; });
+      }
+    }
+  } catch (e) {}
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.pattern)); } catch (e) {}
+  }
+  function commitHistory() {}
+
+  var toastTimer = null;
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2300);
+  }
+
+  function srgbToLinear(c) {
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  }
+  function fmtN(v, digits) { return Number(v).toFixed(digits === undefined ? 4 : digits); }
+  function faceNormal(A, B, C) {
+    var ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2];
+    var vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+    var nx = uy * vz - uz * vy;
+    var ny = uz * vx - ux * vz;
+    var nz = ux * vy - uy * vx;
+    var len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    return [nx / len, ny / len, nz / len];
+  }
+  function getExportHeightMM() {
+    var el = document.getElementById('heightMM');
+    var v = el ? parseFloat(el.value) : 120;
+    if (isNaN(v)) v = 120;
+    return Math.max(20, Math.min(400, v));
+  }
+  function exportTransform(items, zUp) {
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    items.forEach(function (it) {
+      [it.a, it.b, it.c].forEach(function (p) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+        if (p.z < minZ) minZ = p.z;
+        if (p.z > maxZ) maxZ = p.z;
+      });
+    });
+    var height = maxY - minY || 1;
+    var mm = getExportHeightMM();
+    var sc = mm / height;
+    var cx = (minX + maxX) / 2;
+    var cz = (minZ + maxZ) / 2;
+    return {
+      mm: mm,
+      tp: function (p) {
+        var x = (p.x - cx) * sc;
+        var y = (p.y - minY) * sc;
+        var z = (p.z - cz) * sc;
+        if (zUp) return [x, -z, y];
+        return [x, y, z];
+      }
+    };
+  }
+  function download(content, name, type) {
+    var blob = content instanceof Blob ? content : new Blob([content], { type: type || 'text/plain' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 1500);
+  }
+
+  // ---------- Three 场景 ----------
+  var stageEl = document.getElementById('stage');
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xbfe6f2);
+  var camera = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
+  var isCoarse = false;
+  try { isCoarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) {}
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isCoarse ? 1.25 : 1.5));
+  if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+  stageEl.appendChild(renderer.domElement);
+  var canvas = renderer.domElement;
+
+  scene.add(new THREE.AmbientLight(0xfff6ea, 0.55));
+  var sun = new THREE.DirectionalLight(0xfff1dc, 0.72);
+  sun.position.set(2.4, 6.2, 4.8);
+  scene.add(sun);
+  var fillLight = new THREE.DirectionalLight(0xdcecff, 0.18);
+  fillLight.position.set(-4, 2.2, 3.2);
+  scene.add(fillLight);
+  var rimLight = new THREE.DirectionalLight(0xffffff, 0.3);
+  rimLight.position.set(-1.6, 4.2, -4.6);
+  scene.add(rimLight);
+
+  var currentTool = 'home';
+  var demoGroup = null;
+
+  var target = new THREE.Vector3(0, 1.25, 0);
+  var theta = 0.55;
+  var phi = 1.24;
+  var radius = 5.7;
+  var pointers = {};
+  var lastX = 0, lastY = 0, lastPinch = 0;
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function pointerDist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
+  function isDragging() { return Object.keys(pointers).length > 0; }
+  function updateCamera() {
+    camera.position.set(
+      target.x + radius * Math.sin(phi) * Math.sin(theta),
+      target.y + radius * Math.cos(phi),
+      target.z + radius * Math.sin(phi) * Math.cos(theta)
+    );
+    camera.lookAt(target);
+  }
+  function updateProjection() {
+    var w = stageEl.clientWidth || innerWidth || 800;
+    var h = stageEl.clientHeight || innerHeight || 600;
+    var aspect = w / Math.max(1, h);
+    camera.aspect = aspect;
+    var base = 30, ref = 0.82;
+    if (aspect < ref) {
+      camera.fov = Math.min(68, 2 * Math.atan(Math.tan(base * Math.PI / 360) * (ref / aspect)) * 180 / Math.PI);
+    } else camera.fov = base;
+    camera.updateProjectionMatrix();
+  }
+  function resizeRenderer() {
+    var w = stageEl.clientWidth || innerWidth || 800;
+    var h = stageEl.clientHeight || innerHeight || 600;
+    renderer.setSize(w, h);
+    updateProjection();
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    lastX = e.clientX; lastY = e.clientY;
+    if (Object.keys(pointers).length === 2) {
+      var ids0 = Object.keys(pointers);
+      lastPinch = pointerDist(pointers[ids0[0]], pointers[ids0[1]]);
+    }
+    if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch (err) {} }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!pointers[e.pointerId]) return;
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(pointers);
+    if (ids.length >= 2) {
+      var d = pointerDist(pointers[ids[0]], pointers[ids[1]]);
+      if (lastPinch > 0 && d > 0) radius = clamp(radius * lastPinch / d, 2.6, 11);
+      lastPinch = d;
+      return;
+    }
+    var dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    theta -= dx * 0.008;
+    phi = clamp(phi - dy * 0.006, 0.35, 1.62);
+  });
+  function pointerEnd(e) {
+    delete pointers[e.pointerId];
+    if (Object.keys(pointers).length < 2) lastPinch = 0;
+  }
+  canvas.addEventListener('pointerup', pointerEnd);
+  canvas.addEventListener('pointercancel', pointerEnd);
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    radius = clamp(radius * (1 + e.deltaY * 0.001), 2.6, 11);
+  }, { passive: false });
+
+  // ============================================================
+  // 图纸（照片 → 拼豆 / 十字绣）
+  // ============================================================
+  var BEAD24_DEFS = [
+    ['P01', '白', '#f8f8f8'], ['P02', '浅灰', '#c8c8c8'], ['P03', '深灰', '#6e6e6e'], ['P04', '黑', '#1e1e1e'],
+    ['P05', '红', '#d62828'], ['P06', '深红', '#8f1d1d'], ['P07', '橙', '#f77f00'], ['P08', '浅橙', '#f9a66c'],
+    ['P09', '黄', '#fcbf49'], ['P10', '浅黄', '#fde68a'], ['P11', '绿', '#2a9d45'], ['P12', '深绿', '#1b6b2f'],
+    ['P13', '浅绿', '#8bc34a'], ['P14', '青', '#2ec4b6'], ['P15', '浅蓝', '#8ecae6'], ['P16', '蓝', '#277da1'],
+    ['P17', '深蓝', '#1d3f72'], ['P18', '紫', '#8e5bd9'], ['P19', '浅紫', '#c8a7f0'], ['P20', '粉', '#f48fb1'],
+    ['P21', '浅粉', '#f8bbd0'], ['P22', '棕', '#7b4a2e'], ['P23', '浅棕', '#c9a07a'], ['P24', '肤色', '#f3c9a5']
+  ];
+  var BEAD36_DEFS = BEAD24_DEFS.concat([
+    ['P25', '杏色', '#e8b98a'], ['P26', '柠檬黄', '#fff176'], ['P27', '橄榄绿', '#7a9e3b'], ['P28', '军绿', '#4f6b3a'],
+    ['P29', '天蓝', '#4fb8e8'], ['P30', '藏青', '#162447'], ['P31', '湖蓝', '#1b7f9e'], ['P32', '紫红', '#a62c6b'],
+    ['P33', '豆沙红', '#b34a5a'], ['P34', '玫红', '#e84393'], ['P35', '银灰', '#a9b0b8'], ['P36', '米白', '#f4ecd8']
+  ]);
+  var DMC_DEFS = [
+    ['310', '黑', '#000000'], ['B5200', '雪白', '#ffffff'], ['3865', '冬白', '#f7f6f4'], ['ECRU', '米白', '#f0e8d8'],
+    ['3770', '极浅米', '#fef0d5'], ['739', '浅米', '#f7edd8'], ['738', '浅棕', '#e8d3a8'], ['437', '浅褐', '#d9a462'],
+    ['436', '棕', '#b57a42'], ['435', '深褐', '#9b5b2b'], ['434', '深棕', '#7a4518'], ['3371', '黑褐', '#1e1210'],
+    ['420', '榛棕', '#a26a42'], ['433', '深棕褐', '#7a4a2e'], ['722', '浅橙', '#f7a96e'], ['741', '橙黄', '#ffb52e'],
+    ['726', '浅黄', '#ffd75e'], ['744', '柠檬黄', '#ffe34d'], ['3820', '金黄', '#f7c548'], ['606', '亮红', '#e32636'],
+    ['666', '鲜红', '#e03c31'], ['321', '圣诞红', '#b51f2b'], ['815', '酒红', '#8f1d2c'], ['498', '深红', '#a3132c'],
+    ['326', '暗玫红', '#b33b5b'], ['335', '玫粉', '#d85a7f'], ['3688', '浅玫', '#e48a9c'], ['956', '亮粉', '#ff6f91'],
+    ['603', '荧光粉', '#ff8fb3'], ['601', '深粉', '#d94f8a'], ['3607', '浅紫', '#c94fc9'], ['718', '紫红', '#9b2a8c'],
+    ['917', '深紫', '#7a1e6b'], ['3834', '深罗兰', '#5a2d7a'], ['552', '紫', '#8e4fb5'], ['798', '深蓝', '#2b3f8c'],
+    ['799', '中蓝', '#3b5fc0'], ['3843', '电光蓝', '#1e7bd6'], ['824', '深蓝', '#1a4a8a'], ['797', '皇家蓝', '#1b5fa8'],
+    ['800', '浅蓝', '#cfe3f7'], ['826', '天蓝', '#6aa8d8'], ['3765', '孔雀蓝', '#1f8a8a'], ['3808', '深青', '#16636b'],
+    ['3810', '深湖蓝', '#1e7fb0'], ['3849', '湖绿', '#2aa198'], ['505', '浅兰绿', '#4cc9b0'], ['993', '浅绿松', '#a8e6cf'],
+    ['907', '亮绿', '#8cc63f'], ['704', '亮草绿', '#4caf50'], ['703', '绿', '#3b8c3b'], ['936', '深绿', '#2c6b3d'],
+    ['895', '森林绿', '#1f4a2e'], ['3345', '深绿', '#1c5c3a'], ['934', '墨绿', '#2f4f3f'], ['645', '灰绿', '#7a8a78'],
+    ['3021', '深灰褐', '#4a3c32'], ['640', '灰褐', '#8a8073'], ['3787', '深灰', '#5a5450'], ['317', '中灰', '#8a8a8a'],
+    ['415', '浅灰', '#c8c8c8'], ['762', '银灰', '#dcdcdc']
+  ];
+  var SYMBOLS = ['●', '○', '◎', '◉', '□', '■', '△', '▲', '▽', '▼', '◇', '◆', '☆', '★', '♠', '♣', '♥', '♦',
+    '✦', '✧', '✚', '✖', '✱', '➤', '➔', '✔', '✘', '☀', '☁', '☂', '☃', '♨', '♻', '⚑', '⚙', '☑', '☒',
+    '◐', '◑', '◒', '◓', '◈', '◊', '⊕', '⊗', '⊙', '⊘', '∴', '∵']
+    .concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), 'abcdefghijklmnopqrstuvwxyz'.split(''), '0123456789'.split(''));
+
+  var patImage = null;
+  var patSrc = null;
+  var patMaskCache = null;
+  var patResult = null;
+  var patternActive = false;
+  var patternVoxelGroup = null;
+  var patGenTimer = null;
+  var patCropDrag = null;
+  var patCropView = null;
+  var patModalCanvas = null;
+  var patModalZoom = false;
+
+  function rgbByteToLab(r, g, b) {
+    var rl = srgbToLinear(Math.max(0, Math.min(255, r)) / 255);
+    var gl = srgbToLinear(Math.max(0, Math.min(255, g)) / 255);
+    var bl = srgbToLinear(Math.max(0, Math.min(255, b)) / 255);
+    var x = (rl * 0.4124564 + gl * 0.3575761 + bl * 0.1804375) / 0.95047;
+    var y = (rl * 0.2126729 + gl * 0.7151522 + bl * 0.0721750);
+    var z = (rl * 0.0193339 + gl * 0.1191920 + bl * 0.9503041) / 1.08883;
+    function f(t) { return t > 0.008856 ? Math.cbrt(t) : (7.787 * t + 16 / 116); }
+    var fx = f(x), fy = f(y), fz = f(z);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+
+  function hexToRgb(hex) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var v = parseInt(h, 16) || 0;
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  }
+
+  function rgbToHexStr(r, g, b) {
+    return '#' + [r, g, b].map(function (v) { return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'); }).join('');
+  }
+
+  function mixHexWhite(hex, whiteRatio) {
+    var c = hexToRgb(hex);
+    return rgbToHexStr(c[0] + (255 - c[0]) * whiteRatio, c[1] + (255 - c[1]) * whiteRatio, c[2] + (255 - c[2]) * whiteRatio);
+  }
+
+  function defsToPalette(defs) {
+    return defs.map(function (d) {
+      var rgb = hexToRgb(d[2]);
+      return { code: d[0], name: d[1], hex: d[2].toLowerCase(), rgb: rgb, lab: rgbByteToLab(rgb[0], rgb[1], rgb[2]) };
+    });
+  }
+
+  function parseCustomPalette(text) {
+    var lines = String(text || '').split(/\r?\n/);
+    var out = [];
+    var idx = 1;
+    lines.forEach(function (line) {
+      var m = String(line).match(/#?[0-9a-fA-F]{6}/);
+      if (!m) return;
+      var hex = m[0].charAt(0) === '#' ? m[0] : ('#' + m[0]);
+      var rest = String(line).replace(m[0], '').replace(/[,\t;]+/g, ',').replace(/^,|,$/g, '');
+      var parts = rest.split(',').filter(function (x) { return x.trim(); });
+      var code = parts[0] ? parts[0].trim() : ('C' + idx);
+      var name = parts[1] ? parts[1].trim() : ('自定义' + idx);
+      var rgb = hexToRgb(hex);
+      out.push({ code: code, name: name, hex: hex.toLowerCase(), rgb: rgb, lab: rgbByteToLab(rgb[0], rgb[1], rgb[2]) });
+      idx++;
+    });
+    return out;
+  }
+
+  function getPatternBasePalette() {
+    var pid = state.pattern.paletteId;
+    if (pid === 'bead24') return defsToPalette(BEAD24_DEFS);
+    if (pid === 'bead36') return defsToPalette(BEAD36_DEFS);
+    if (pid === 'dmc') return defsToPalette(DMC_DEFS);
+    if (pid === 'custom') return parseCustomPalette(state.pattern.customPalette);
+    return null;
+  }
+
+  function autoPaletteFromCells(rArr, gArr, bArr, blank, W, H, k) {
+    var samples = [];
+    for (var i = 0; i < W * H; i++) {
+      if (!blank[i]) samples.push([rArr[i], gArr[i], bArr[i]]);
+    }
+    if (!samples.length) return [];
+    k = Math.max(2, Math.min(k, samples.length));
+    var centers = [];
+    var first = samples[0];
+    var firstL = 0.299 * first[0] + 0.587 * first[1] + 0.114 * first[2];
+    for (var s = 1; s < samples.length; s += 3) {
+      var sl = 0.299 * samples[s][0] + 0.587 * samples[s][1] + 0.114 * samples[s][2];
+      if (sl < firstL) { firstL = sl; first = samples[s]; }
+    }
+    centers.push([first[0], first[1], first[2]]);
+    while (centers.length < k) {
+      var best = null, bestD = -1;
+      for (var si = 0; si < samples.length; si += 2) {
+        var sm = samples[si];
+        var minD = Infinity;
+        for (var ci = 0; ci < centers.length; ci++) {
+          var cc = centers[ci];
+          var d = (cc[0] - sm[0]) * (cc[0] - sm[0]) + (cc[1] - sm[1]) * (cc[1] - sm[1]) + (cc[2] - sm[2]) * (cc[2] - sm[2]);
+          if (d < minD) minD = d;
+        }
+        if (minD > bestD) { bestD = minD; best = sm; }
+      }
+      if (!best) break;
+      centers.push([best[0], best[1], best[2]]);
+    }
+    var sums;
+    for (var it = 0; it < 12; it++) {
+      sums = centers.map(function () { return [0, 0, 0, 0]; });
+      for (var s2 = 0; s2 < samples.length; s2++) {
+        var sp = samples[s2];
+        var bi = 0, bd = Infinity;
+        for (var c2 = 0; c2 < centers.length; c2++) {
+          var ct = centers[c2];
+          var dd = (ct[0] - sp[0]) * (ct[0] - sp[0]) + (ct[1] - sp[1]) * (ct[1] - sp[1]) + (ct[2] - sp[2]) * (ct[2] - sp[2]);
+          if (dd < bd) { bd = dd; bi = c2; }
+        }
+        sums[bi][0] += sp[0]; sums[bi][1] += sp[1]; sums[bi][2] += sp[2]; sums[bi][3]++;
+      }
+      for (var c3 = 0; c3 < centers.length; c3++) {
+        if (sums[c3][3] > 0) {
+          centers[c3] = [sums[c3][0] / sums[c3][3], sums[c3][1] / sums[c3][3], sums[c3][2] / sums[c3][3]];
+        }
+      }
+    }
+    var res = [];
+    for (var ci2 = 0; ci2 < centers.length; ci2++) {
+      if (!sums[ci2] || !sums[ci2][3]) continue;
+      var rr = Math.round(centers[ci2][0]), gg = Math.round(centers[ci2][1]), bb = Math.round(centers[ci2][2]);
+      var hex = rgbToHexStr(rr, gg, bb);
+      res.push({
+        code: 'A' + (res.length + 1), name: '自动色' + (res.length + 1), hex: hex,
+        rgb: [rr, gg, bb], lab: rgbByteToLab(rr, gg, bb), n: sums[ci2][3]
+      });
+    }
+    res.sort(function (a, b) { return b.n - a.n; });
+    return res;
+  }
+
+  // ---------- 裁剪与源图缓存 ----------
+  function patCropAspectValue() {
+    var ca = state.pattern.cropAspect;
+    if (ca === '1:1') return 1;
+    if (ca === '4:3') return 4 / 3;
+    if (ca === '3:4') return 3 / 4;
+    return patImage ? (patImage.width / patImage.height) : 1;
+  }
+
+  function getPatCropRect() {
+    if (!patImage) return { x: 0, y: 0, w: 1, h: 1 };
+    var p = state.pattern;
+    var imgAspect = patImage.width / patImage.height;
+    var targetAspect = patCropAspectValue();
+    var baseW, baseH;
+    if (imgAspect > targetAspect) {
+      baseH = 1;
+      baseW = targetAspect / imgAspect;
+    } else {
+      baseW = 1;
+      baseH = imgAspect / targetAspect;
+    }
+    var zoom = Math.max(1, p.zoom || 1);
+    var w = baseW / zoom, h = baseH / zoom;
+    var cx = Math.max(w / 2, Math.min(1 - w / 2, p.cx));
+    var cy = Math.max(h / 2, Math.min(1 - h / 2, p.cy));
+    return { x: cx - w / 2, y: cy - h / 2, w: w, h: h };
+  }
+
+  function buildPatSource(img) {
+    var maxSide = 800;
+    var sc = Math.min(1, maxSide / Math.max(img.width, img.height, 1));
+    var sw = Math.max(8, Math.round(img.width * sc));
+    var sh = Math.max(8, Math.round(img.height * sc));
+    var c = document.createElement('canvas');
+    c.width = sw;
+    c.height = sh;
+    var ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, sw, sh);
+    var d = ctx.getImageData(0, 0, sw, sh).data;
+    var n = sw * sh;
+    var rArr = new Float32Array(n), gArr = new Float32Array(n), bArr = new Float32Array(n), aArr = new Float32Array(n);
+    for (var i = 0; i < n; i++) {
+      var j = i * 4;
+      var a = d[j + 3];
+      var al = a / 255;
+      rArr[i] = d[j] * al + 255 * (1 - al);
+      gArr[i] = d[j + 1] * al + 255 * (1 - al);
+      bArr[i] = d[j + 2] * al + 255 * (1 - al);
+      aArr[i] = a;
+    }
+    var W = sw + 1;
+    var len = W * (sh + 1);
+    var iR = new Float64Array(len), iG = new Float64Array(len), iB = new Float64Array(len), iA = new Float64Array(len);
+    for (var y = 0; y < sh; y++) {
+      var rowR = 0, rowG = 0, rowB = 0, rowA = 0;
+      for (var x = 0; x < sw; x++) {
+        var idx = y * sw + x;
+        rowR += rArr[idx]; rowG += gArr[idx]; rowB += bArr[idx]; rowA += aArr[idx];
+        var up = y * W + (x + 1);
+        var cur = (y + 1) * W + (x + 1);
+        iR[cur] = iR[up] + rowR;
+        iG[cur] = iG[up] + rowG;
+        iB[cur] = iB[up] + rowB;
+        iA[cur] = iA[up] + rowA;
+      }
+    }
+    return { w: sw, h: sh, r: rArr, g: gArr, b: bArr, a: aArr, intR: iR, intG: iG, intB: iB, intA: iA };
+  }
+
+  function integralRect(arr, w, h, x0, y0, x1, y1) {
+    var W = w + 1;
+    return arr[y1 * W + x1] - arr[y0 * W + x1] - arr[y1 * W + x0] + arr[y0 * W + x0];
+  }
+
+  function getPatternMask() {
+    if (!patImage) return null;
+    var key = String(patImage.src || '') + '|' + cutoutTol;
+    if (patMaskCache && patMaskCache.key === key) return patMaskCache;
+    var maxDim = 160;
+    var sc = Math.min(1, maxDim / Math.max(patImage.width, patImage.height, 1));
+    var w = Math.max(8, Math.round(patImage.width * sc));
+    var h = Math.max(8, Math.round(patImage.height * sc));
+    var c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    var ctx = c.getContext('2d');
+    ctx.drawImage(patImage, 0, 0, w, h);
+    var data = ctx.getImageData(0, 0, w, h).data;
+    var mask = new Uint8Array(w * h);
+    try {
+      var tol = cutoutTol;
+      var tol2 = tol * tol * 3;
+      var palTol2 = tol2 * 1.15;
+      var corners = [];
+      [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].forEach(function (pt) {
+        var ci = (pt[1] * w + pt[0]) * 4;
+        corners.push([data[ci], data[ci + 1], data[ci + 2]]);
+      });
+      var cornerD = new Float32Array(w * h);
+      for (var cd = 0; cd < w * h; cd++) {
+        var ci2 = cd * 4;
+        var r = data[ci2], g = data[ci2 + 1], b = data[ci2 + 2];
+        var best = Infinity;
+        for (var ck = 0; ck < 4; ck++) {
+          var dr = r - corners[ck][0], dg = g - corners[ck][1], db = b - corners[ck][2];
+          var dd = dr * dr + dg * dg + db * db;
+          if (dd < best) best = dd;
+        }
+        cornerD[cd] = best;
+      }
+      var bg = new Uint8Array(w * h);
+      var queue = new Int32Array(w * h);
+      var qh = 0, qt = 0;
+      function seed(idx) {
+        if (bg[idx]) return;
+        var i = idx * 4;
+        if (data[i + 3] < 60 || cornerD[idx] <= palTol2) { bg[idx] = 1; queue[qt++] = idx; }
+      }
+      for (var sx = 0; sx < w; sx++) { seed(sx); seed((h - 1) * w + sx); }
+      for (var sy = 0; sy < h; sy++) { seed(sy * w); seed(sy * w + w - 1); }
+      while (qh < qt) {
+        var cur = queue[qh++];
+        var cx0 = cur % w, cy0 = (cur / w) | 0;
+        var cc = cur * 4;
+        var cr0 = data[cc], cg0 = data[cc + 1], cb0 = data[cc + 2];
+        (function () {
+          function tryNb(nx, ny) {
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) return;
+            var nb = ny * w + nx;
+            if (bg[nb]) return;
+            var ni = nb * 4;
+            if (data[ni + 3] < 60) { bg[nb] = 1; queue[qt++] = nb; return; }
+            if (cornerD[nb] > palTol2) return;
+            var dr = cr0 - data[ni], dg = cg0 - data[ni + 1], db = cb0 - data[ni + 2];
+            if (dr * dr + dg * dg + db * db <= tol2) { bg[nb] = 1; queue[qt++] = nb; }
+          }
+          tryNb(cx0 - 1, cy0); tryNb(cx0 + 1, cy0); tryNb(cx0, cy0 - 1); tryNb(cx0, cy0 + 1);
+        })();
+      }
+      var cnt = 0;
+      for (var i2 = 0; i2 < w * h; i2++) { mask[i2] = bg[i2] ? 0 : 1; cnt += mask[i2]; }
+      if (cnt < w * h * 0.02) mask.fill(1);
+    } catch (e) {
+      mask.fill(1);
+    }
+    var W = w + 1;
+    var intMask = new Float64Array(W * (h + 1));
+    for (var y = 0; y < h; y++) {
+      var row = 0;
+      for (var x = 0; x < w; x++) {
+        row += mask[y * w + x];
+        intMask[(y + 1) * W + (x + 1)] = intMask[y * W + (x + 1)] + row;
+      }
+    }
+    patMaskCache = { key: key, w: w, h: h, data: mask, intMask: intMask };
+    return patMaskCache;
+  }
+
+  // ---------- 生成图纸 ----------
+  function drawPatCrop() {
+    var cv = document.getElementById('patCrop');
+    if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d');
+    if (!ctx) return;
+    var cw = cv.width || 512, ch = cv.height || 240;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = '#f3eee6';
+    ctx.fillRect(0, 0, cw, ch);
+    if (!patImage) {
+      patCropView = null;
+      ctx.fillStyle = '#b9ad9e';
+      ctx.font = '16px -apple-system, "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('选择图片后在此裁剪', cw / 2, ch / 2 + 5);
+      return;
+    }
+    var scale = Math.min(cw / patImage.width, ch / patImage.height);
+    var dw = patImage.width * scale, dh = patImage.height * scale;
+    var dx = (cw - dw) / 2, dy = (ch - dh) / 2;
+    patCropView = { dx: dx, dy: dy, dw: dw, dh: dh };
+    ctx.drawImage(patImage, dx, dy, dw, dh);
+    var cr = getPatCropRect();
+    var rx = dx + cr.x * dw, ry = dy + cr.y * dh, rw = cr.w * dw, rh = cr.h * dh;
+    ctx.fillStyle = 'rgba(30, 30, 30, .42)';
+    ctx.fillRect(dx, dy, dw, ry - dy);
+    ctx.fillRect(dx, ry + rh, dw, (dy + dh) - (ry + rh));
+    ctx.fillRect(dx, ry, rx - dx, rh);
+    ctx.fillRect(rx + rw, ry, (dx + dw) - (rx + rw), rh);
+    ctx.strokeStyle = '#ffb84d';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(rx, ry, rw, rh);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#5a3c12';
+    ctx.lineWidth = 1.5;
+    [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]].forEach(function (p) {
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+  }
+
+  function drawPatPreviewPlaceholder() {
+    var pv = document.getElementById('patPreview');
+    if (!pv || !pv.getContext) return;
+    var ctx = pv.getContext('2d');
+    if (!ctx) return;
+    var cw = pv.width || 512, ch = pv.height || 320;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = '#f7f3ec';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.fillStyle = '#b9ad9e';
+    ctx.font = '16px -apple-system, "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('选择图片后生成拼豆 / 十字绣图纸', cw / 2, ch / 2 + 5);
+  }
+
+  function renderPatternPreview() {
+    var pv = document.getElementById('patPreview');
+    if (!pv || !pv.getContext) return;
+    var ctx = pv.getContext('2d');
+    if (!ctx) return;
+    if (!patResult) { drawPatPreviewPlaceholder(); return; }
+    var W = patResult.W, H = patResult.H, cells = patResult.cells, pal = patResult.palette;
+    var cw = 512;
+    var ch = Math.max(90, Math.min(640, Math.round(cw * H / W)));
+    pv.width = cw;
+    pv.height = ch;
+    var cs = Math.min(cw / W, ch / H);
+    var gw = cs * W, gh = cs * H;
+    var ox = (cw - gw) / 2, oy = (ch - gh) / 2;
+    var view = state.pattern.view;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = '#f7f3ec';
+    ctx.fillRect(0, 0, cw, ch);
+    var symByPi = {};
+    patResult.paletteUsed.forEach(function (u) { symByPi[u.pi] = u; });
+    var x, y, idx, u;
+    for (y = 0; y < H; y++) {
+      for (x = 0; x < W; x++) {
+        idx = cells[y * W + x];
+        if (idx < 0) continue;
+        var col = pal[idx];
+        var fill = col.hex;
+        if (view === 'symbol') fill = mixHexWhite(col.hex, 0.86);
+        else if (view === 'print') fill = mixHexWhite(col.hex, 0.93);
+        ctx.fillStyle = fill;
+        ctx.fillRect(ox + x * cs, oy + y * cs, cs + 0.5, cs + 0.5);
+      }
+    }
+    if (cs >= 4) {
+      ctx.lineWidth = 0.6;
+      ctx.strokeStyle = 'rgba(0,0,0,.14)';
+      for (x = 0; x <= W; x++) {
+        if (x % 10 === 0 || x === W) continue;
+        ctx.beginPath(); ctx.moveTo(ox + x * cs, oy); ctx.lineTo(ox + x * cs, oy + gh); ctx.stroke();
+      }
+      for (y = 0; y <= H; y++) {
+        if (y % 10 === 0 || y === H) continue;
+        ctx.beginPath(); ctx.moveTo(ox, oy + y * cs); ctx.lineTo(ox + gw, oy + y * cs); ctx.stroke();
+      }
+    }
+    ctx.lineWidth = cs >= 8 ? 1.4 : 0.8;
+    ctx.strokeStyle = 'rgba(50,40,30,.6)';
+    for (x = 0; x <= W; x += 10) {
+      ctx.beginPath(); ctx.moveTo(ox + x * cs, oy); ctx.lineTo(ox + x * cs, oy + gh); ctx.stroke();
+    }
+    for (y = 0; y <= H; y += 10) {
+      ctx.beginPath(); ctx.moveTo(ox, oy + y * cs); ctx.lineTo(ox + gw, oy + y * cs); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(40,32,26,.85)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ox, oy, gw, gh);
+    if (view !== 'color' || cs >= 11) {
+      var fs = Math.max(6, Math.min(16, Math.floor(cs * 0.62)));
+      ctx.font = 'bold ' + fs + 'px -apple-system, "PingFang SC", "Segoe UI Symbol", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (y = 0; y < H; y++) {
+        for (x = 0; x < W; x++) {
+          idx = cells[y * W + x];
+          if (idx < 0) continue;
+          u = symByPi[idx];
+          if (!u) continue;
+          var rgb = u.rgb || hexToRgb(u.hex);
+          var lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+          ctx.fillStyle = (view === 'color') ? (lum > 0.62 ? '#2e2622' : '#ffffff') : '#2e2622';
+          if (cs >= fs * 1.1) {
+            ctx.fillText(u.symbol, ox + x * cs + cs / 2, oy + y * cs + cs / 2 + 0.5);
+          }
+        }
+      }
+    }
+  }
+
+  function renderPatLegend() {
+    var box = document.getElementById('patLegend');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!patResult) return;
+    patResult.paletteUsed.forEach(function (u) {
+      var row = document.createElement('div');
+      row.className = 'pat-leg-item';
+      var sw = document.createElement('span');
+      sw.className = 'pat-leg-sw';
+      sw.style.background = u.hex;
+      var rgb = u.rgb || hexToRgb(u.hex);
+      var lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+      sw.style.color = lum > 0.6 ? '#2e2622' : '#ffffff';
+      sw.textContent = u.symbol;
+      var code = document.createElement('span');
+      code.className = 'pat-leg-code';
+      code.textContent = u.code;
+      var name = document.createElement('span');
+      name.className = 'pat-leg-name';
+      name.textContent = u.name + ' ' + u.hex;
+      var count = document.createElement('span');
+      count.className = 'pat-leg-count';
+      count.textContent = '×' + u.count;
+      row.appendChild(sw); row.appendChild(code); row.appendChild(name); row.appendChild(count);
+      box.appendChild(row);
+    });
+  }
+
+  function updatePatStats() {
+    var el = document.getElementById('patStats');
+    if (!el) return;
+    if (!patResult) { el.textContent = '尚未生成图纸：先选择一张图片。'; return; }
+    var st = patResult.stats;
+    var p = state.pattern;
+    var unit = p.craft === 'cross' ? '针' : '颗';
+    var ditherTxt = p.dither === 'none' ? '' : (' · 抖动 ' + p.dither);
+    el.textContent = '共 ' + st.totalCells + ' ' + unit + ' · ' + patResult.W + '×' + patResult.H + ' 格 · 用色 ' +
+      st.usedColors + ' 种 · 成品约 ' + st.widthCm.toFixed(1) + '×' + st.heightCm.toFixed(1) + ' cm' + ditherTxt;
+  }
+
+  function scheduleGenerate() {
+    if (patGenTimer) clearTimeout(patGenTimer);
+    patGenTimer = setTimeout(function () { genPatternNow(); }, 110);
+  }
+
+  function genPatternNow() {
+    if (!patImage || !patSrc) { patResult = null; drawPatPreviewPlaceholder(); renderPatLegend(); updatePatStats(); return; }
+    try {
+      var p = state.pattern;
+      var cr = getPatCropRect();
+      var aspect = patCropAspectValue();
+      var W = Math.max(8, Math.min(160, Math.round(p.gridW)));
+      var rawH = W * (cr.h * patImage.height) / (cr.w * patImage.width);
+      var H = Math.max(8, Math.round(rawH));
+      if (H > 200) {
+        W = Math.max(8, Math.round(W * 200 / H));
+        H = 200;
+      }
+      if (W > 160) W = 160;
+      var mask = (p.bgMode === 'cutout') ? getPatternMask() : null;
+      var src = patSrc;
+      var cx0 = cr.x * src.w, cy0 = cr.y * src.h, cw = cr.w * src.w, chh = cr.h * src.h;
+      var nCells = W * H;
+      var rArr = new Float32Array(nCells), gArr = new Float32Array(nCells), bArr = new Float32Array(nCells);
+      var blank = new Uint8Array(nCells);
+      var luma = new Float32Array(nCells);
+      var bright = (p.brightness || 0) / 100 * 80;
+      var conF = p.contrast >= 0 ? (1 + (p.contrast || 0) / 100 * 1.5) : (1 + (p.contrast || 0) / 100 * 0.9);
+      var satF = 1 + (p.saturation || 0) / 100;
+      var gamma = p.gamma || 1;
+      var gy, gx;
+      for (gy = 0; gy < H; gy++) {
+        var sy0 = Math.max(0, Math.floor(cy0 + gy / H * chh));
+        var sy1 = Math.min(src.h, Math.max(sy0 + 1, Math.ceil(cy0 + (gy + 1) / H * chh)));
+        for (gx = 0; gx < W; gx++) {
+          var sx0 = Math.max(0, Math.floor(cx0 + gx / W * cw));
+          var sx1 = Math.min(src.w, Math.max(sx0 + 1, Math.ceil(cx0 + (gx + 1) / W * cw)));
+          var area = Math.max(1, (sx1 - sx0) * (sy1 - sy0));
+          var idx = gy * W + gx;
+          var rr = integralRect(src.intR, src.w, src.h, sx0, sy0, sx1, sy1) / area;
+          var gg = integralRect(src.intG, src.w, src.h, sx0, sy0, sx1, sy1) / area;
+          var bb = integralRect(src.intB, src.w, src.h, sx0, sy0, sx1, sy1) / area;
+          var isBlank = false;
+          if (p.bgMode === 'alpha') {
+            var avgA = integralRect(src.intA, src.w, src.h, sx0, sy0, sx1, sy1) / area;
+            if (avgA < 128) isBlank = true;
+          } else if (p.bgMode === 'white') {
+            if (rr > 238 && gg > 238 && bb > 238) isBlank = true;
+          } else if (p.bgMode === 'cutout' && mask) {
+            var mx0 = Math.floor(sx0 / src.w * mask.w);
+            var my0 = Math.floor(sy0 / src.h * mask.h);
+            var mx1 = Math.max(mx0 + 1, Math.ceil(sx1 / src.w * mask.w));
+            var my1 = Math.max(my0 + 1, Math.ceil(sy1 / src.h * mask.h));
+            mx0 = Math.max(0, Math.min(mask.w - 1, mx0));
+            my0 = Math.max(0, Math.min(mask.h - 1, my0));
+            mx1 = Math.max(mx0 + 1, Math.min(mask.w, mx1));
+            my1 = Math.max(my0 + 1, Math.min(mask.h, my1));
+            var mArea = (mx1 - mx0) * (my1 - my0);
+            var frac = integralRect(mask.intMask, mask.w, mask.h, mx0, my0, mx1, my1) / mArea;
+            if (frac < 0.5) isBlank = true;
+          }
+          if (isBlank) {
+            blank[idx] = 1;
+            rArr[idx] = 255; gArr[idx] = 255; bArr[idx] = 255; luma[idx] = 255;
+            continue;
+          }
+          rr += bright; gg += bright; bb += bright;
+          rr = (rr - 128) * conF + 128;
+          gg = (gg - 128) * conF + 128;
+          bb = (bb - 128) * conF + 128;
+          var lum = 0.299 * rr + 0.587 * gg + 0.114 * bb;
+          rr = lum + (rr - lum) * satF;
+          gg = lum + (gg - lum) * satF;
+          bb = lum + (bb - lum) * satF;
+          if (gamma !== 1) {
+            rr = 255 * Math.pow(Math.max(0, Math.min(255, rr)) / 255, 1 / gamma);
+            gg = 255 * Math.pow(Math.max(0, Math.min(255, gg)) / 255, 1 / gamma);
+            bb = 255 * Math.pow(Math.max(0, Math.min(255, bb)) / 255, 1 / gamma);
+          }
+          rr = Math.max(0, Math.min(255, rr));
+          gg = Math.max(0, Math.min(255, gg));
+          bb = Math.max(0, Math.min(255, bb));
+          rArr[idx] = rr; gArr[idx] = gg; bArr[idx] = bb;
+          luma[idx] = 0.299 * rr + 0.587 * gg + 0.114 * bb;
+        }
+      }
+      var palette = getPatternBasePalette();
+      if (p.paletteId === 'auto') palette = autoPaletteFromCells(rArr, gArr, bArr, blank, W, H, p.autoK || 12);
+      if (!palette || !palette.length) {
+        patResult = null;
+        drawPatPreviewPlaceholder();
+        renderPatLegend();
+        updatePatStats();
+        toast(p.paletteId === 'custom' ? '自定义色卡为空或格式不对（每行：色号,名称,#RRGGBB）' : '无法生成色卡');
+        return;
+      }
+      palette.forEach(function (c) {
+        if (!c.rgb) c.rgb = hexToRgb(c.hex);
+        if (!c.lab) c.lab = rgbByteToLab(c.rgb[0], c.rgb[1], c.rgb[2]);
+      });
+      var cells = new Int16Array(nCells);
+      var dither = p.dither || 'none';
+      var strength = Math.max(0, Math.min(100, p.strength === undefined ? 100 : p.strength)) / 100;
+      var clamp255 = function (v) { return Math.max(0, Math.min(255, v)); };
+      function nearest(rr2, gg2, bb2) {
+        var lab = rgbByteToLab(clamp255(rr2), clamp255(gg2), clamp255(bb2));
+        var best = 0, bd = Infinity;
+        for (var i = 0; i < palette.length; i++) {
+          var L = palette[i].lab;
+          var dl = lab[0] - L[0], da = lab[1] - L[1], db = lab[2] - L[2];
+          var d2 = dl * dl + da * da + db * db;
+          if (d2 < bd) { bd = d2; best = i; }
+        }
+        return best;
+      }
+      var vi, xx, yy, idx2;
+      if (dither === 'none' || strength <= 0) {
+        for (vi = 0; vi < nCells; vi++) {
+          if (blank[vi]) { cells[vi] = -1; continue; }
+          cells[vi] = nearest(rArr[vi], gArr[vi], bArr[vi]);
+        }
+      } else if (dither === 'bayer') {
+        var bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+        for (yy = 0; yy < H; yy++) {
+          for (xx = 0; xx < W; xx++) {
+            idx2 = yy * W + xx;
+            if (blank[idx2]) { cells[idx2] = -1; continue; }
+            var t = (bayer[(yy % 4) * 4 + (xx % 4)] + 0.5) / 16 - 0.5;
+            var off = t * 64 * strength;
+            cells[idx2] = nearest(rArr[idx2] + off, gArr[idx2] + off, bArr[idx2] + off);
+          }
+        }
+      } else {
+        var errR = new Float32Array(nCells), errG = new Float32Array(nCells), errB = new Float32Array(nCells);
+        function addErr(nx, ny, er, eg, eb, f) {
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) return;
+          var ni = ny * W + nx;
+          if (blank[ni]) return;
+          errR[ni] += er * f; errG[ni] += eg * f; errB[ni] += eb * f;
+        }
+        if (dither === 'fs') {
+          for (yy = 0; yy < H; yy++) {
+            var dd = (yy % 2 === 0) ? 1 : -1;
+            for (xx = 0; xx < W; xx++) {
+              var xf = dd > 0 ? xx : W - 1 - xx;
+              idx2 = yy * W + xf;
+              if (blank[idx2]) { cells[idx2] = -1; continue; }
+              var rq = clamp255(rArr[idx2] + errR[idx2]);
+              var gq = clamp255(gArr[idx2] + errG[idx2]);
+              var bq = clamp255(bArr[idx2] + errB[idx2]);
+              var pi = nearest(rq, gq, bq);
+              cells[idx2] = pi;
+              var pc = palette[pi];
+              var er = (rq - pc.rgb[0]) * strength;
+              var eg = (gq - pc.rgb[1]) * strength;
+              var eb = (bq - pc.rgb[2]) * strength;
+              addErr(xf + dd, yy, er, eg, eb, 7 / 16);
+              addErr(xf - dd, yy + 1, er, eg, eb, 3 / 16);
+              addErr(xf, yy + 1, er, eg, eb, 5 / 16);
+              addErr(xf + dd, yy + 1, er, eg, eb, 1 / 16);
+            }
+          }
+        } else {
+          for (yy = 0; yy < H; yy++) {
+            var da = (yy % 2 === 0) ? 1 : -1;
+            for (xx = 0; xx < W; xx++) {
+              var xa = da > 0 ? xx : W - 1 - xx;
+              idx2 = yy * W + xa;
+              if (blank[idx2]) { cells[idx2] = -1; continue; }
+              var ra = clamp255(rArr[idx2] + errR[idx2]);
+              var ga = clamp255(gArr[idx2] + errG[idx2]);
+              var ba = clamp255(bArr[idx2] + errB[idx2]);
+              var pa = nearest(ra, ga, ba);
+              cells[idx2] = pa;
+              var ca = palette[pa];
+              var era = (ra - ca.rgb[0]) * strength;
+              var ega = (ga - ca.rgb[1]) * strength;
+              var eba = (ba - ca.rgb[2]) * strength;
+              addErr(xa + da, yy, era, ega, eba, 1 / 8);
+              addErr(xa + 2 * da, yy, era, ega, eba, 1 / 8);
+              addErr(xa - da, yy + 1, era, ega, eba, 1 / 8);
+              addErr(xa, yy + 1, era, ega, eba, 1 / 8);
+              addErr(xa + da, yy + 1, era, ega, eba, 1 / 8);
+              addErr(xa, yy + 2, era, ega, eba, 1 / 8);
+            }
+          }
+        }
+      }
+      if (p.edge) {
+        var darkIdx = 0, darkL = Infinity;
+        palette.forEach(function (c, i) { if (c.lab[0] < darkL) { darkL = c.lab[0]; darkIdx = i; } });
+        var edgeMap = new Uint8Array(nCells);
+        for (var ey = 1; ey < H - 1; ey++) {
+          for (var ex = 1; ex < W - 1; ex++) {
+            var ei = ey * W + ex;
+            if (blank[ei]) continue;
+            var gx2 = (-luma[ei - W - 1] - 2 * luma[ei - 1] - luma[ei + W - 1] + luma[ei - W + 1] + 2 * luma[ei + 1] + luma[ei + W + 1]);
+            var gy2 = (-luma[ei - W - 1] - 2 * luma[ei - W] - luma[ei - W + 1] + luma[ei + W - 1] + 2 * luma[ei + W] + luma[ei + W + 1]);
+            if (Math.sqrt(gx2 * gx2 + gy2 * gy2) > 55) edgeMap[ei] = 1;
+          }
+        }
+        for (var ej = 0; ej < nCells; ej++) {
+          if (edgeMap[ej] && !blank[ej]) cells[ej] = darkIdx;
+        }
+      }
+      var counts = new Int32Array(palette.length);
+      for (var ci = 0; ci < nCells; ci++) { if (cells[ci] >= 0) counts[cells[ci]]++; }
+      var usedIdx = [];
+      for (var pi2 = 0; pi2 < palette.length; pi2++) { if (counts[pi2] > 0) usedIdx.push(pi2); }
+      usedIdx.sort(function (a, b) { return counts[b] - counts[a]; });
+      var paletteUsed = usedIdx.map(function (pi3, k) {
+        var c = palette[pi3];
+        return { pi: pi3, code: c.code, name: c.name, hex: c.hex, rgb: c.rgb, count: counts[pi3], symbol: SYMBOLS[k] || ('#' + (k + 1)) };
+      });
+      var total = 0;
+      for (var ii = 0; ii < counts.length; ii++) total += counts[ii];
+      var wCm, hCm;
+      if (p.craft === 'cross') {
+        var ct = parseFloat(p.aida) || 14;
+        wCm = W / ct * 2.54; hCm = H / ct * 2.54;
+      } else {
+        var bs = parseFloat(p.beadSize) || 5;
+        wCm = W * bs / 10; hCm = H * bs / 10;
+      }
+      patResult = {
+        W: W, H: H, cells: cells, palette: palette, paletteUsed: paletteUsed,
+        stats: { totalCells: total, usedColors: paletteUsed.length, widthCm: wCm, heightCm: hCm, craft: p.craft },
+        ditherUsed: dither, paletteId: p.paletteId
+      };
+      renderPatternPreview();
+      renderPatLegend();
+      updatePatStats();
+      if (patternActive) {
+        buildPatternVoxel();
+        applyToolVisibility();
+      }
+    } catch (err) {
+      if (window.console && console.log) console.log(err);
+      toast('生成图纸失败：' + (err && err.message ? err.message : err));
+    }
+  }
+
+  function generatePattern() {
+    if (patGenTimer) { clearTimeout(patGenTimer); patGenTimer = null; }
+    genPatternNow();
+  }
+
+  // ---------- 3D 体素预览 ----------
+  function disposePatternVoxel() {
+    if (!patternVoxelGroup) return;
+    patternVoxelGroup.traverse(function (o) {
+      if (o.isMesh) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      }
+    });
+    scene.remove(patternVoxelGroup);
+    patternVoxelGroup = null;
+  }
+
+  function buildPatternVoxel() {
+    disposePatternVoxel();
+    if (!patResult) return false;
+    var W = patResult.W, H = patResult.H, cells = patResult.cells;
+    var cellSize = 2.25 / Math.max(W, H);
+    var shape = state.pattern.shape;
+    var baseGeo = shape === 'bead'
+      ? new THREE.CylinderGeometry(0.46, 0.46, 0.42, 12)
+      : new THREE.BoxGeometry(0.92, 0.92, 0.42);
+    if (shape === 'bead') baseGeo.rotateX(Math.PI / 2);
+    var group = new THREE.Group();
+    group.name = 'patternVoxel';
+    var dummy = new THREE.Object3D();
+    var placed = 0;
+    patResult.paletteUsed.forEach(function (u) {
+      var posList = [];
+      for (var i = 0; i < cells.length; i++) {
+        if (cells[i] === u.pi) posList.push(i);
+      }
+      if (!posList.length) return;
+      var mat = new THREE.MeshStandardMaterial({ color: u.hex, roughness: 0.72, metalness: 0 });
+      mat.name = 'pat_' + u.code;
+      var mesh = new THREE.InstancedMesh(baseGeo.clone(), mat, posList.length);
+      mesh.name = 'voxel_' + u.code;
+      posList.forEach(function (ci, k) {
+        var x = ci % W;
+        var y = (ci / W) | 0;
+        dummy.position.set((x - (W - 1) / 2) * cellSize, 1.25 + ((H - 1) / 2 - y) * cellSize, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(cellSize, cellSize, cellSize);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(k, dummy.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      group.add(mesh);
+      placed += posList.length;
+    });
+    baseGeo.dispose();
+    group.visible = false;
+    patternVoxelGroup = group;
+    patternVoxelGroup.userData.cells = placed;
+    scene.add(group);
+    return true;
+  }
+
+  function setPatternPreview(on) {
+    patternActive = !!on;
+    if (patternVoxelGroup) patternVoxelGroup.visible = patternActive && currentTool === 'pattern' && !!patResult;
+  }
+
+  // ---------- 图纸导出 ----------
+  function renderPatternSheet(viewMode) {
+    if (!patResult) return null;
+    var W = patResult.W, H = patResult.H, cells = patResult.cells, pal = patResult.palette;
+    var used = patResult.paletteUsed;
+    var craft = state.pattern.craft;
+    var cellPx = Math.max(10, Math.min(34, Math.floor(1600 / W)));
+    var margin = 36;
+    var headerH = 96;
+    var footerH = 54;
+    var tick = 26;
+    var legendW = 310;
+    var rowH = 34;
+    var legendH = 64 + used.length * rowH;
+    var gridWpx = W * cellPx;
+    var gridHpx = H * cellPx;
+    var bodyH = Math.max(gridHpx, legendH);
+    var width = margin * 2 + tick * 2 + gridWpx + 30 + legendW;
+    var height = headerH + tick * 2 + bodyH + footerH + margin;
+    var c = document.createElement('canvas');
+    c.width = width;
+    c.height = height;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    var craftName = craft === 'cross' ? '十字绣图纸' : '拼豆图纸';
+    ctx.fillStyle = '#2e2622';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = 'bold 26px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(craftName + ' · ' + W + '×' + H + ' 格', margin, 46);
+    ctx.font = '13px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillStyle = '#8a7f73';
+    var st = patResult.stats;
+    ctx.fillText('共 ' + st.totalCells + ' ' + (craft === 'cross' ? '针' : '颗') + ' · 用色 ' + used.length + ' 种 · 成品约 ' +
+      st.widthCm.toFixed(1) + '×' + st.heightCm.toFixed(1) + ' cm · ' + new Date().toLocaleDateString(), margin, 72);
+    var gx0 = margin + tick;
+    var gy0 = headerH + tick;
+    var step = cellPx >= 16 ? 5 : 10;
+    ctx.fillStyle = '#6b5f48';
+    ctx.font = '10px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var x, y;
+    for (x = 0; x < W; x++) {
+      if (x === 0 || (x + 1) % step === 0) {
+        ctx.fillText(String(x + 1), gx0 + x * cellPx + cellPx / 2, gy0 - 11);
+        ctx.fillText(String(x + 1), gx0 + x * cellPx + cellPx / 2, gy0 + gridHpx + 12);
+      }
+    }
+    ctx.textAlign = 'right';
+    for (y = 0; y < H; y++) {
+      if (y === 0 || (y + 1) % step === 0) {
+        ctx.fillText(String(y + 1), gx0 - 8, gy0 + y * cellPx + cellPx / 2);
+        ctx.fillText(String(y + 1), gx0 + gridWpx + tick - 2, gy0 + y * cellPx + cellPx / 2);
+      }
+    }
+    for (y = 0; y < H; y++) {
+      for (x = 0; x < W; x++) {
+        var idx = cells[y * W + x];
+        if (idx < 0) continue;
+        var col = pal[idx];
+        var fill = viewMode === 'color' ? col.hex : (viewMode === 'symbol' ? mixHexWhite(col.hex, 0.86) : mixHexWhite(col.hex, 0.93));
+        ctx.fillStyle = fill;
+        ctx.fillRect(gx0 + x * cellPx, gy0 + y * cellPx, cellPx, cellPx);
+      }
+    }
+    for (x = 0; x <= W; x++) {
+      var major = (x % 10 === 0) || x === W;
+      ctx.strokeStyle = major ? 'rgba(40,34,28,.78)' : 'rgba(0,0,0,.15)';
+      ctx.lineWidth = major ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(gx0 + x * cellPx + 0.5, gy0);
+      ctx.lineTo(gx0 + x * cellPx + 0.5, gy0 + gridHpx);
+      ctx.stroke();
+    }
+    for (y = 0; y <= H; y++) {
+      var majorY = (y % 10 === 0) || y === H;
+      ctx.strokeStyle = majorY ? 'rgba(40,34,28,.78)' : 'rgba(0,0,0,.15)';
+      ctx.lineWidth = majorY ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(gx0, gy0 + y * cellPx + 0.5);
+      ctx.lineTo(gx0 + gridWpx, gy0 + y * cellPx + 0.5);
+      ctx.stroke();
+    }
+    var symByPi = {};
+    used.forEach(function (u) { symByPi[u.pi] = u; });
+    if (viewMode !== 'color' || cellPx >= 16) {
+      var fs = Math.max(8, Math.floor(cellPx * 0.6));
+      if (fs >= 8) {
+        ctx.font = 'bold ' + fs + 'px -apple-system, "PingFang SC", "Segoe UI Symbol", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (y = 0; y < H; y++) {
+          for (x = 0; x < W; x++) {
+            var idx2 = cells[y * W + x];
+            if (idx2 < 0) continue;
+            var u = symByPi[idx2];
+            if (!u) continue;
+            var rgb = u.rgb || hexToRgb(u.hex);
+            var lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+            ctx.fillStyle = viewMode === 'color' ? (lum > 0.62 ? '#2e2622' : '#ffffff') : '#2e2622';
+            ctx.fillText(u.symbol, gx0 + x * cellPx + cellPx / 2, gy0 + y * cellPx + cellPx / 2 + 0.5);
+          }
+        }
+      }
+    }
+    // legend
+    var lx = gx0 + gridWpx + 34;
+    var ly = gy0;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#2e2622';
+    ctx.font = 'bold 16px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText('色号清单', lx, ly + 6);
+    used.forEach(function (u, row) {
+      var ry = ly + 22 + row * rowH;
+      ctx.fillStyle = viewMode === 'color' ? u.hex : mixHexWhite(u.hex, 0.78);
+      ctx.fillRect(lx, ry, 26, 26);
+      ctx.strokeStyle = 'rgba(0,0,0,.25)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lx + 0.5, ry + 0.5, 25, 25);
+      var rgb2 = u.rgb || hexToRgb(u.hex);
+      var lum2 = (0.299 * rgb2[0] + 0.587 * rgb2[1] + 0.114 * rgb2[2]) / 255;
+      ctx.fillStyle = viewMode === 'color' ? (lum2 > 0.62 ? '#2e2622' : '#ffffff') : '#2e2622';
+      ctx.font = 'bold 12px -apple-system, "PingFang SC", "Segoe UI Symbol", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(u.symbol, lx + 13, ry + 14);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#2e2622';
+      ctx.font = '12px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(u.code + ' · ' + u.name, lx + 34, ry + 11);
+      ctx.fillStyle = '#8a7f73';
+      ctx.font = '11px -apple-system, sans-serif';
+      ctx.fillText(u.hex.toUpperCase() + '   ×' + u.count, lx + 34, ry + 24);
+    });
+    ctx.fillStyle = '#8a7f73';
+    ctx.font = '11px -apple-system, "PingFang SC", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('由 动森风小人 · 3D 工作台生成 · 色号为通用参考色号，实际以品牌色卡为准', margin, height - 20);
+    return c;
+  }
+
+  function exportCanvasPNG(canvasEl, filename) {
+    try {
+      if (canvasEl.toBlob) {
+        canvasEl.toBlob(function (blob) {
+          if (blob) download(blob, filename, 'image/png');
+          else toast('导出失败：未生成图片');
+        }, 'image/png');
+      } else {
+        download(canvasEl.toDataURL('image/png'), filename, 'image/png');
+      }
+    } catch (e) {
+      toast('导出失败：' + e.message);
+    }
+  }
+
+  function exportPatternPNG() {
+    if (!patResult) { toast('请先生成图纸'); return; }
+    var sheet = renderPatternSheet(state.pattern.view);
+    if (!sheet) { toast('图纸渲染失败'); return; }
+    var fname = 'pattern-' + (state.pattern.craft === 'cross' ? 'cross' : 'bead') + '-' + patResult.W + 'x' + patResult.H + '.png';
+    exportCanvasPNG(sheet, fname);
+    toast('已导出图纸 PNG（' + sheet.width + '×' + sheet.height + '）');
+  }
+
+  function printPattern() {
+    if (!patResult) { toast('请先生成图纸'); return; }
+    var sheet = renderPatternSheet('print');
+    if (!sheet) { toast('图纸渲染失败'); return; }
+    var dataUrl = sheet.toDataURL('image/png');
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>图纸打印</title><style>' +
+      '@page{size:A4 portrait;margin:8mm}html,body{margin:0;padding:0}body{text-align:center}' +
+      'img{max-width:100%;height:auto;display:block;margin:0 auto}</style></head><body><img src="' + dataUrl + '"></body></html>';
+    try {
+      var w = window.open('', '_blank');
+      if (!w) { toast('浏览器拦截了打印窗口，请允许弹窗后重试'); return; }
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+      setTimeout(function () {
+        try { w.focus(); w.print(); } catch (e) {}
+      }, 400);
+      toast('已打开打印页面');
+    } catch (e) {
+      toast('打印失败：' + e.message);
+    }
+  }
+
+  function csvCell(s) {
+    s = String(s);
+    return /[",\n]/.test(s) ? ('"' + s.replace(/"/g, '""') + '"') : s;
+  }
+
+  function exportPatternCSV() {
+    if (!patResult) { toast('请先生成图纸'); return; }
+    var lines = ['色号,名称,HEX,数量'];
+    patResult.paletteUsed.forEach(function (u) {
+      lines.push([u.code, u.name, u.hex.toUpperCase(), u.count].map(csvCell).join(','));
+    });
+    lines.push('合计,,,' + patResult.stats.totalCells);
+    download('\uFEFF' + lines.join('\r\n'), 'pattern-list.csv', 'text/csv');
+    toast('已导出清单 CSV（' + patResult.paletteUsed.length + ' 种颜色）');
+  }
+
+  // ---------- 放大弹层 ----------
+  function openPatternModal() {
+    if (!patResult) { toast('请先生成图纸'); return; }
+    var sheet = renderPatternSheet(state.pattern.view);
+    if (!sheet) return;
+    var body = document.getElementById('patModalBody');
+    body.innerHTML = '';
+    sheet.style.maxWidth = '100%';
+    sheet.style.height = 'auto';
+    body.appendChild(sheet);
+    patModalCanvas = sheet;
+    patModalZoom = false;
+    var fitBtn = document.getElementById('patModalFit');
+    if (fitBtn) fitBtn.textContent = '100%';
+    document.getElementById('patModal').classList.add('show');
+  }
+  function closePatternModal() {
+    var m = document.getElementById('patModal');
+    if (m) m.classList.remove('show');
+  }
+  function togglePatternModalZoom() {
+    if (!patModalCanvas) return;
+    patModalZoom = !patModalZoom;
+    patModalCanvas.classList.toggle('zoomed', patModalZoom);
+    patModalCanvas.style.maxWidth = patModalZoom ? 'none' : '100%';
+    var btn = document.getElementById('patModalFit');
+    if (btn) btn.textContent = patModalZoom ? '适应' : '100%';
+  }
+
+  // ---------- 图纸 UI ----------
+  function updatePatVisibility() {
+    var p = state.pattern;
+    var beadRow = document.getElementById('patBeadSizeRow');
+    if (beadRow) beadRow.style.display = p.craft === 'bead' ? 'flex' : 'none';
+    var aidaRow = document.getElementById('patAidaRow');
+    if (aidaRow) aidaRow.style.display = p.craft === 'cross' ? 'flex' : 'none';
+    var autoRow = document.getElementById('patAutoKRow');
+    if (autoRow) autoRow.style.display = p.paletteId === 'auto' ? 'flex' : 'none';
+    var customRow = document.getElementById('patCustomRow');
+    if (customRow) customRow.style.display = p.paletteId === 'custom' ? 'flex' : 'none';
+    var customBtnRow = document.getElementById('patCustomApplyRow');
+    if (customBtnRow) customBtnRow.style.display = p.paletteId === 'custom' ? 'flex' : 'none';
+    [['patViewColor', 'color'], ['patViewSymbol', 'symbol'], ['patViewPrint', 'print']].forEach(function (pair) {
+      var el = document.getElementById(pair[0]);
+      if (el) {
+        if (state.pattern.view === pair[1]) el.classList.add('active');
+        else el.classList.remove('active');
+      }
+    });
+  }
+
+  function syncPatternUI() {
+    var p = state.pattern;
+    function setV(id, v) { var e = document.getElementById(id); if (e) e.value = v; }
+    function setT(id, v) { var e = document.getElementById(id); if (e) e.textContent = v; }
+    setV('patCraft', p.craft);
+    setV('patBeadSize', String(p.beadSize));
+    setV('patAida', String(p.aida));
+    setV('patCropAspect', p.cropAspect);
+    setV('patZoom', p.zoom); setT('patZoomVal', Number(p.zoom).toFixed(2));
+    setV('patGridW', p.gridW); setT('patGridWVal', String(Math.round(p.gridW)));
+    setV('patPalette', p.paletteId);
+    setV('patAutoK', p.autoK); setT('patAutoKVal', String(Math.round(p.autoK)));
+    var ct = document.getElementById('patCustom');
+    if (ct) ct.value = p.customPalette || '';
+    setV('patBgMode', p.bgMode);
+    setV('patBright', p.brightness); setT('patBrightVal', String(Math.round(p.brightness)));
+    setV('patContrast', p.contrast); setT('patContrastVal', String(Math.round(p.contrast)));
+    setV('patSat', p.saturation); setT('patSatVal', String(Math.round(p.saturation)));
+    setV('patGamma', p.gamma); setT('patGammaVal', Number(p.gamma).toFixed(2));
+    setV('patDither', p.dither);
+    setV('patStrength', p.strength); setT('patStrengthVal', String(Math.round(p.strength)));
+    var pe = document.getElementById('patEdge');
+    if (pe) pe.checked = !!p.edge;
+    setV('patShape', p.shape);
+    updatePatVisibility();
+  }
+
+  function setPatImage(img) {
+    try {
+      patImage = img;
+      patMaskCache = null;
+      state.pattern.zoom = 1;
+      state.pattern.cx = 0.5;
+      state.pattern.cy = 0.5;
+      disposePatternVoxel();
+      patSrc = buildPatSource(img);
+      syncPatternUI();
+      drawPatCrop();
+      generatePattern();
+      saveState();
+      commitHistory();
+      toast('已载入图片，生成 ' + (patResult ? patResult.W + '×' + patResult.H + ' 图纸' : '图纸'));
+    } catch (e) {
+      toast('图片处理失败：' + e.message);
+    }
+  }
+
+  (function bindPatternUI() {
+    var pickBtn = document.getElementById('patPickBtn');
+    var fileInput = document.getElementById('patFile');
+    if (pickBtn) pickBtn.addEventListener('click', function () { if (fileInput) fileInput.click(); });
+    if (fileInput) fileInput.addEventListener('change', function (e) {
+      var f = e.target && e.target.files && e.target.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () { setPatImage(img); };
+        img.onerror = function () { toast('图片加载失败'); };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+      e.target.value = '';
+    });
+    var useRefBtn = document.getElementById('patUseRefBtn');
+    if (useRefBtn) useRefBtn.addEventListener('click', function () {
+      if (!refImage) { toast('请先在「参考」页上传参考图'); return; }
+      setPatImage(refImage);
+    });
+    function patError(msg) { toast(msg); }
+
+    var cropAspectEl = document.getElementById('patCropAspect');
+    if (cropAspectEl) cropAspectEl.addEventListener('change', function () {
+      state.pattern.cropAspect = cropAspectEl.value;
+      state.pattern.cx = 0.5; state.pattern.cy = 0.5;
+      drawPatCrop(); generatePattern(); saveState(); commitHistory();
+    });
+
+    // 裁剪框拖动
+    var cropCanvas = document.getElementById('patCrop');
+    if (cropCanvas) {
+      function cropPoint(e) {
+        var r = cropCanvas.getBoundingClientRect ? cropCanvas.getBoundingClientRect() : { left: 0, top: 0, width: cropCanvas.width, height: cropCanvas.height };
+        var cw = cropCanvas.width || 512, ch = cropCanvas.height || 240;
+        var px = (e.clientX - r.left) / (r.width || 1) * (cw / 512);
+        return { x: (e.clientX - r.left) / (r.width || 1) * cw, y: (e.clientY - r.top) / (r.height || 1) * ch };
+      }
+      cropCanvas.style.touchAction = 'none';
+      cropCanvas.addEventListener('pointerdown', function (e) {
+        if (!patImage) return;
+        patCropDrag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, cx: state.pattern.cx, cy: state.pattern.cy, moved: false };
+        if (cropCanvas.setPointerCapture) { try { cropCanvas.setPointerCapture(e.pointerId); } catch (err) {} }
+      });
+      cropCanvas.addEventListener('pointermove', function (e) {
+        if (!patCropDrag || patCropDrag.id !== e.pointerId) return;
+        var r = cropCanvas.getBoundingClientRect ? cropCanvas.getBoundingClientRect() : { width: cropCanvas.width || 512, height: cropCanvas.height || 240 };
+        var cw = cropCanvas.width || 512, ch = cropCanvas.height || 240;
+        var dx = (e.clientX - patCropDrag.sx) / (r.width || 1) * cw;
+        var dy = (e.clientY - patCropDrag.sy) / (r.height || 1) * ch;
+        if (Math.abs(dx) + Math.abs(dy) < 2) return;
+        patCropDrag.moved = true;
+        if (!patCropView) return;
+        var cur = getPatCropRect();
+        state.pattern.cx = Math.max(cur.w / 2, Math.min(1 - cur.w / 2, patCropDrag.cx - dx / patCropView.dw));
+        state.pattern.cy = Math.max(cur.h / 2, Math.min(1 - cur.h / 2, patCropDrag.cy - dy / patCropView.dh));
+        drawPatCrop();
+        scheduleGenerate();
+      });
+      function endCropDrag(e) {
+        if (!patCropDrag || (e && patCropDrag.id !== e.pointerId)) return;
+        var moved = patCropDrag.moved;
+        patCropDrag = null;
+        if (moved) { generatePattern(); saveState(); }
+      }
+      cropCanvas.addEventListener('pointerup', endCropDrag);
+      cropCanvas.addEventListener('pointercancel', endCropDrag);
+    }
+
+    function bindPatRange(id, valId, key, digits, parse) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var out = document.getElementById(valId);
+      function readVal() {
+        var v = parseFloat(el.value);
+        if (isNaN(v)) return;
+        state.pattern[key] = parse ? parse(v) : v;
+        if (out) out.textContent = digits === 0 ? String(Math.round(state.pattern[key])) : Number(state.pattern[key]).toFixed(digits);
+      }
+      el.addEventListener('input', function () {
+        readVal();
+        if (key === 'zoom' || key === 'cropAspect') { drawPatCrop(); }
+        saveState();
+        scheduleGenerate();
+      });
+      el.addEventListener('change', function () {
+        readVal();
+        generatePattern();
+        saveState();
+        commitHistory();
+      });
+    }
+    bindPatRange('patZoom', 'patZoomVal', 'zoom', 2);
+    bindPatRange('patGridW', 'patGridWVal', 'gridW', 0);
+    bindPatRange('patAutoK', 'patAutoKVal', 'autoK', 0);
+    bindPatRange('patBright', 'patBrightVal', 'brightness', 0);
+    bindPatRange('patContrast', 'patContrastVal', 'contrast', 0);
+    bindPatRange('patSat', 'patSatVal', 'saturation', 0);
+    bindPatRange('patGamma', 'patGammaVal', 'gamma', 2);
+    bindPatRange('patStrength', 'patStrengthVal', 'strength', 0);
+
+    function bindPatSelect(id, key, after) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', function () {
+        state.pattern[key] = el.value;
+        if (after) after();
+        updatePatVisibility();
+        generatePattern();
+        saveState();
+        commitHistory();
+      });
+    }
+    bindPatSelect('patCraft', 'craft');
+    bindPatSelect('patBeadSize', 'beadSize');
+    bindPatSelect('patAida', 'aida');
+    bindPatSelect('patPalette', 'paletteId');
+    bindPatSelect('patBgMode', 'bgMode');
+    bindPatSelect('patDither', 'dither');
+    bindPatSelect('patShape', 'shape', function () {
+      if (patternActive) { buildPatternVoxel(); applyToolVisibility(); }
+    });
+
+    var edgeEl = document.getElementById('patEdge');
+    if (edgeEl) edgeEl.addEventListener('change', function () {
+      state.pattern.edge = !!edgeEl.checked;
+      generatePattern(); saveState(); commitHistory();
+    });
+    var customBtn = document.getElementById('patCustomBtn');
+    if (customBtn) customBtn.addEventListener('click', function () {
+      var ta = document.getElementById('patCustom');
+      state.pattern.customPalette = ta ? ta.value : '';
+      generatePattern(); saveState(); commitHistory();
+    });
+
+    // 尺寸预设
+    function setGridWidth(w, aspect) {
+      state.pattern.gridW = w;
+      if (aspect) state.pattern.cropAspect = aspect;
+      syncPatternUI();
+      drawPatCrop();
+      generatePattern();
+      saveState();
+      commitHistory();
+    }
+    var p29 = document.getElementById('patPreset29');
+    if (p29) p29.addEventListener('click', function () { setGridWidth(29, '1:1'); toast('已切换：29×29 单板（方形裁剪）'); });
+    var p52 = document.getElementById('patPreset52');
+    if (p52) p52.addEventListener('click', function () { setGridWidth(52, '1:1'); toast('已切换：52×52 大板（方形裁剪）'); });
+    var p80 = document.getElementById('patPreset80');
+    if (p80) p80.addEventListener('click', function () { setGridWidth(80, null); toast('已切换：80 格宽'); });
+
+    // 视图切换
+    [['patViewColor', 'color'], ['patViewSymbol', 'symbol'], ['patViewPrint', 'print']].forEach(function (pair) {
+      var el = document.getElementById(pair[0]);
+      if (el) el.addEventListener('click', function () {
+        state.pattern.view = pair[1];
+        updatePatVisibility();
+        renderPatternPreview();
+        if (document.getElementById('patModal').classList.contains('show')) openPatternModal();
+        saveState();
+      });
+    });
+    var zoomBtn = document.getElementById('patZoomBtn');
+    if (zoomBtn) zoomBtn.addEventListener('click', openPatternModal);
+    var modalClose = document.getElementById('patModalClose');
+    if (modalClose) modalClose.addEventListener('click', closePatternModal);
+    var modalFit = document.getElementById('patModalFit');
+    if (modalFit) modalFit.addEventListener('click', togglePatternModalZoom);
+    var modal = document.getElementById('patModal');
+    if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) closePatternModal(); });
+
+    // 3D 预览
+    var btn3d = document.getElementById('pat3dBtn');
+    if (btn3d) btn3d.addEventListener('click', function () {
+      if (!patResult) { toast('请先生成图纸'); return; }
+      setPatternPreview(true);
+      toast('已切换到 3D 体素预览');
+    });
+    function backToChibi() { setPatternPreview(false); }
+    var backBtn = document.getElementById('patBackBtn');
+    if (backBtn) backBtn.addEventListener('click', backToChibi);
+    var badgeBack = document.getElementById('patBadgeBack');
+    if (badgeBack) badgeBack.addEventListener('click', backToChibi);
+
+    // 导出
+    var pngBtn = document.getElementById('patPngBtn');
+    if (pngBtn) pngBtn.addEventListener('click', exportPatternPNG);
+    var printBtn = document.getElementById('patPrintBtn');
+    if (printBtn) printBtn.addEventListener('click', printPattern);
+    var csvBtn = document.getElementById('patCsvBtn');
+    if (csvBtn) csvBtn.addEventListener('click', exportPatternCSV);
+
+    drawPatCrop();
+    drawPatPreviewPlaceholder();
+  })();
+
+
+  // ============================================================
+  // 3D 摆件工坊
+  // ============================================================
+  var ornImage = null;
+  var ornSrcData = null;
+  var ornSampleW = 0, ornSampleH = 0;
+  var ornMask = null;
+  var ornCutoutCanvas = null;
+  var ornCutoutOn = true;
+  var ornCutoutTol = 42;
+  var ornamentMesh = null;
+  var ornGenTimer = null;
+
+  function setOrnStatus(t) {
+    var el = document.getElementById('ornStatus');
+    if (el) el.textContent = t;
+  }
+
+  function ornSampleBuild(img) {
+    var sc = Math.min(1, 240 / Math.max(img.width, img.height, 1));
+    var sw = Math.max(1, Math.round(img.width * sc));
+    var sh = Math.max(1, Math.round(img.height * sc));
+    var c = document.createElement('canvas');
+    c.width = sw; c.height = sh;
+    var ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, sw, sh);
+    ornSampleW = sw; ornSampleH = sh;
+    ornSrcData = ctx.getImageData(0, 0, sw, sh).data;
+  }
+
+  function ornComputeMask() {
+    ornMask = null;
+    ornCutoutCanvas = null;
+    if (!ornImage) return;
+    var maxDim = 160, iw = ornImage.width, ih = ornImage.height;
+    var sc = Math.min(1, maxDim / Math.max(iw, ih, 1));
+    var w = Math.max(8, Math.round(iw * sc));
+    var h = Math.max(8, Math.round(ih * sc));
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var ctx = c.getContext('2d');
+    ctx.drawImage(ornImage, 0, 0, w, h);
+    var data = ctx.getImageData(0, 0, w, h).data;
+    var mask = new Uint8Array(w * h);
+    if (!ornCutoutOn) {
+      mask.fill(1);
+    } else {
+      try {
+        var tol = ornCutoutTol, tol2 = tol * tol * 3, palTol2 = tol2 * 1.15;
+        var corners = [];
+        [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].forEach(function (pt) {
+          var ci = (pt[1] * w + pt[0]) * 4;
+          corners.push([data[ci], data[ci + 1], data[ci + 2]]);
+        });
+        var cornerD = new Float32Array(w * h);
+        for (var cd = 0; cd < w * h; cd++) {
+          var ci = cd * 4;
+          var r = data[ci], g = data[ci + 1], b = data[ci + 2];
+          var best = Infinity;
+          for (var k = 0; k < 4; k++) {
+            var dr = r - corners[k][0], dg = g - corners[k][1], db = b - corners[k][2];
+            var dd = dr * dr + dg * dg + db * db;
+            if (dd < best) best = dd;
+          }
+          cornerD[cd] = best;
+        }
+        var bg = new Uint8Array(w * h);
+        var queue = new Int32Array(w * h);
+        var qh = 0, qt = 0;
+        function seed(idx) {
+          if (bg[idx]) return;
+          var i = idx * 4;
+          if (data[i + 3] < 60 || cornerD[idx] <= palTol2) { bg[idx] = 1; queue[qt++] = idx; }
+        }
+        for (var sx = 0; sx < w; sx++) { seed(sx); seed((h - 1) * w + sx); }
+        for (var sy = 0; sy < h; sy++) { seed(sy * w); seed(sy * w + w - 1); }
+        while (qh < qt) {
+          var cur = queue[qh++];
+          var cx0 = cur % w, cy0 = (cur / w) | 0;
+          var cc = cur * 4;
+          var cr0 = data[cc], cg0 = data[cc + 1], cb0 = data[cc + 2];
+          (function () {
+            function tryNb(nx, ny) {
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) return;
+              var nb = ny * w + nx;
+              if (bg[nb]) return;
+              var ni = nb * 4;
+              if (data[ni + 3] < 60) { bg[nb] = 1; queue[qt++] = nb; return; }
+              if (cornerD[nb] > palTol2) return;
+              var dr = cr0 - data[ni], dg = cg0 - data[ni + 1], db = cb0 - data[ni + 2];
+              if (dr * dr + dg * dg + db * db <= tol2) { bg[nb] = 1; queue[qt++] = nb; }
+            }
+            tryNb(cx0 - 1, cy0); tryNb(cx0 + 1, cy0); tryNb(cx0, cy0 - 1); tryNb(cx0, cy0 + 1);
+          })();
+        }
+        var cnt = 0;
+        for (var i2 = 0; i2 < w * h; i2++) { mask[i2] = bg[i2] ? 0 : 1; cnt += mask[i2]; }
+        if (cnt < w * h * 0.02) mask.fill(1);
+      } catch (e) { mask.fill(1); }
+    }
+    var x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (var yy = 0; yy < h; yy++) {
+      for (var xx = 0; xx < w; xx++) {
+        if (mask[yy * w + xx]) {
+          if (xx < x0) x0 = xx;
+          if (xx > x1) x1 = xx;
+          if (yy < y0) y0 = yy;
+          if (yy > y1) y1 = yy;
+        }
+      }
+    }
+    if (x1 < 0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; mask.fill(1); }
+    ornMask = { w: w, h: h, data: mask, x0: x0, y0: y0, x1: x1, y1: y1 };
+    try {
+      var csc = Math.min(1, 320 / Math.max(iw, ih, 1));
+      var cw = Math.max(8, Math.round(iw * csc)), ch = Math.max(8, Math.round(ih * csc));
+      var cc2 = document.createElement('canvas');
+      cc2.width = cw; cc2.height = ch;
+      var cx2 = cc2.getContext('2d');
+      cx2.drawImage(ornImage, 0, 0, cw, ch);
+      var cimg = cx2.getImageData(0, 0, cw, ch);
+      var cd2 = cimg.data;
+      for (var cy = 0; cy < ch; cy++) {
+        var my = Math.min(h - 1, Math.floor(cy / ch * h));
+        for (var cx = 0; cx < cw; cx++) {
+          var mx = Math.min(w - 1, Math.floor(cx / cw * w));
+          if (!mask[my * w + mx]) cd2[(cy * cw + cx) * 4 + 3] = 0;
+        }
+      }
+      cx2.putImageData(cimg, 0, 0);
+      ornCutoutCanvas = cc2;
+    } catch (e2) { ornCutoutCanvas = null; }
+  }
+
+  function drawOrnPreview() {
+    var pv = document.getElementById('ornPreview');
+    if (!pv || !pv.getContext) return;
+    var ctx = pv.getContext('2d');
+    if (!ctx) return;
+    var cw = pv.width || 512, ch = pv.height || 240;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = '#f3eee6';
+    ctx.fillRect(0, 0, cw, ch);
+    if (!ornImage) {
+      ctx.fillStyle = '#b9ad9e';
+      ctx.font = '15px -apple-system, "PingFang SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('选择图片后在这里查看抠图结果', cw / 2, ch / 2 + 5);
+      return;
+    }
+    var pad = 6;
+    var scale = Math.min((cw - pad * 2) / ornImage.width, (ch - pad * 2) / ornImage.height);
+    var dw = ornImage.width * scale, dh = ornImage.height * scale;
+    var dx = (cw - dw) / 2, dy = (ch - dh) / 2;
+    if (ornCutoutOn && ornCutoutCanvas) {
+      var sq = 12;
+      for (var yy = 0; yy < dh; yy += sq) {
+        for (var xx = 0; xx < dw; xx += sq) {
+          var odd = ((Math.floor(xx / sq) + Math.floor(yy / sq)) % 2) === 0;
+          ctx.fillStyle = odd ? '#f3eee6' : '#e4dccf';
+          ctx.fillRect(dx + xx, dy + yy, Math.min(sq, dw - xx), Math.min(sq, dh - yy));
+        }
+      }
+      ctx.drawImage(ornCutoutCanvas, dx, dy, dw, dh);
+    } else {
+      ctx.drawImage(ornImage, dx, dy, dw, dh);
+    }
+  }
+
+  function disposeOrnMesh() {
+    if (!ornamentMesh) return;
+    scene.remove(ornamentMesh);
+    if (ornamentMesh.geometry) ornamentMesh.geometry.dispose();
+    if (ornamentMesh.material) ornamentMesh.material.dispose();
+    ornamentMesh = null;
+  }
+
+  function buildOrnament() {
+    if (!ornImage || !ornMask || !ornSrcData) {
+      disposeOrnMesh();
+      applyToolVisibility();
+      return;
+    }
+    try {
+      var maskW = ornMask.w, maskH = ornMask.h, mask = ornMask.data;
+      var bx0 = ornMask.x0, by0 = ornMask.y0, bx1 = ornMask.x1, by1 = ornMask.y1;
+      var padX = Math.max(1, Math.round((bx1 - bx0 + 1) * 0.02));
+      var padY = Math.max(1, Math.round((by1 - by0 + 1) * 0.02));
+      bx0 = Math.max(0, bx0 - padX); by0 = Math.max(0, by0 - padY);
+      bx1 = Math.min(maskW - 1, bx1 + padX); by1 = Math.min(maskH - 1, by1 + padY);
+      var cropW = bx1 - bx0 + 1, cropH = by1 - by0 + 1;
+      var maxCells = 84, gw, gh;
+      if (cropW >= cropH) { gw = maxCells; gh = Math.max(8, Math.round(maxCells * cropH / cropW)); }
+      else { gh = maxCells; gw = Math.max(8, Math.round(maxCells * cropW / cropH)); }
+      var cells = new Uint8Array(gw * gh), gx, gy;
+      for (gy = 0; gy < gh; gy++) {
+        for (gx = 0; gx < gw; gx++) {
+          var sx0 = bx0 + Math.floor(gx * cropW / gw);
+          var sx1 = bx0 + Math.max(1, Math.floor((gx + 1) * cropW / gw));
+          var sy0 = by0 + Math.floor(gy * cropH / gh);
+          var sy1 = by0 + Math.max(1, Math.floor((gy + 1) * cropH / gh));
+          var inside = 0, tot = 0;
+          for (var yy = sy0; yy < sy1; yy++) {
+            for (var xx = sx0; xx < sx1; xx++) {
+              tot++;
+              if (mask[yy * maskW + xx]) inside++;
+            }
+          }
+          if (tot && inside / tot >= 0.5) cells[gy * gw + gx] = 1;
+        }
+      }
+      // 消除对角触点，保证封闭流形
+      for (var py = 0; py < gh - 1; py++) {
+        for (var px = 0; px < gw - 1; px++) {
+          var i00 = py * gw + px, i10 = i00 + 1, i01 = i00 + gw, i11 = i01 + 1;
+          var ca = cells[i00], cb = cells[i10], cc = cells[i01], cd = cells[i11];
+          if (ca && cd && !cb && !cc) cells[i10] = 1;
+          else if (cb && cc && !ca && !cd) cells[i00] = 1;
+        }
+      }
+      var cellCount = 0;
+      for (var ci0 = 0; ci0 < cells.length; ci0++) cellCount += cells[ci0];
+      if (cellCount < 4) {
+        disposeOrnMesh();
+        setOrnStatus('主体区域太小，无法生成摆件，请调整抠图容差或关闭自动抠图。');
+        applyToolVisibility();
+        return;
+      }
+      var dist = new Float32Array(gw * gh), INF = 1e9, i;
+      for (i = 0; i < dist.length; i++) dist[i] = cells[i] ? INF : 0;
+      for (gy = 0; gy < gh; gy++) {
+        for (gx = 0; gx < gw; gx++) {
+          i = gy * gw + gx;
+          if (!cells[i]) continue;
+          var d1 = INF;
+          if (gx === 0 || gy === 0 || gx === gw - 1 || gy === gh - 1) d1 = 1;
+          if (gx > 0) d1 = Math.min(d1, dist[i - 1] + 1);
+          if (gy > 0) {
+            d1 = Math.min(d1, dist[i - gw] + 1);
+            if (gx > 0) d1 = Math.min(d1, dist[i - gw - 1] + 1.414);
+            if (gx < gw - 1) d1 = Math.min(d1, dist[i - gw + 1] + 1.414);
+          }
+          dist[i] = d1;
+        }
+      }
+      for (gy = gh - 1; gy >= 0; gy--) {
+        for (gx = gw - 1; gx >= 0; gx--) {
+          i = gy * gw + gx;
+          if (!cells[i]) continue;
+          var d2 = dist[i];
+          if (gx < gw - 1) d2 = Math.min(d2, dist[i + 1] + 1);
+          if (gy < gh - 1) {
+            d2 = Math.min(d2, dist[i + gw] + 1);
+            if (gx < gw - 1) d2 = Math.min(d2, dist[i + gw + 1] + 1.414);
+            if (gx > 0) d2 = Math.min(d2, dist[i + gw - 1] + 1.414);
+          }
+          dist[i] = d2;
+        }
+      }
+      var maxDist = 1;
+      for (i = 0; i < dist.length; i++) if (cells[i] && dist[i] > maxDist && dist[i] < INF) maxDist = dist[i];
+      var thEl = document.getElementById('ornThick');
+      var infEl = document.getElementById('ornInflate');
+      var thickness = thEl ? (parseFloat(thEl.value) || 0.24) : 0.24;
+      var inflate = infEl ? parseFloat(infEl.value) : 0.6;
+      if (isNaN(inflate)) inflate = 0.6;
+      var halfT = thickness * 0.5, bulgeMax = inflate * thickness * 0.95;
+      var scale = 2.0 / Math.max(gw, gh), centerY = 1.28;
+
+      function sampleLinear(u, v) {
+        var sw = ornSampleW, sh = ornSampleH;
+        if (!sw || !sh) return null;
+        var px = Math.max(0, Math.min(sw - 1, Math.floor(u * sw)));
+        var py = Math.max(0, Math.min(sh - 1, Math.floor(v * sh)));
+        var ii = (py * sw + px) * 4;
+        if (ornSrcData[ii + 3] < 40) return null;
+        return [srgbToLinear(ornSrcData[ii] / 255), srgbToLinear(ornSrcData[ii + 1] / 255), srgbToLinear(ornSrcData[ii + 2] / 255)];
+      }
+      var cellColors = new Float32Array(gw * gh * 3);
+      for (gy = 0; gy < gh; gy++) {
+        for (gx = 0; gx < gw; gx++) {
+          if (!cells[gy * gw + gx]) continue;
+          var imgU = (bx0 + (gx + 0.5) * cropW / gw) / maskW;
+          var imgV = (by0 + (gy + 0.5) * cropH / gh) / maskH;
+          var ccv = sampleLinear(imgU, imgV) || [0.75, 0.75, 0.75];
+          var cidx = (gy * gw + gx) * 3;
+          cellColors[cidx] = ccv[0]; cellColors[cidx + 1] = ccv[1]; cellColors[cidx + 2] = ccv[2];
+        }
+      }
+      var vw = gw + 1, vh = gh + 1;
+      var vActive = new Uint8Array(vw * vh);
+      for (gy = 0; gy < gh; gy++) {
+        for (gx = 0; gx < gw; gx++) {
+          if (!cells[gy * gw + gx]) continue;
+          vActive[gy * vw + gx] = 1;
+          vActive[gy * vw + gx + 1] = 1;
+          vActive[(gy + 1) * vw + gx] = 1;
+          vActive[(gy + 1) * vw + gx + 1] = 1;
+        }
+      }
+      var vDist = new Float32Array(vw * vh), vy, vx, vi;
+      for (vy = 0; vy < vh; vy++) {
+        for (vx = 0; vx < vw; vx++) {
+          vi = vy * vw + vx;
+          if (!vActive[vi]) continue;
+          if (vx === 0 || vy === 0 || vx === gw || vy === gh) { vDist[vi] = 0; continue; }
+          var hasOut = false, minD = INF;
+          for (var aa = 0; aa < 2; aa++) {
+            for (var bb = 0; bb < 2; bb++) {
+              var ccx = vx - 1 + bb, ccy = vy - 1 + aa;
+              if (ccx < 0 || ccy < 0 || ccx >= gw || ccy >= gh) hasOut = true;
+              else if (cells[ccy * gw + ccx]) minD = Math.min(minD, dist[ccy * gw + ccx]);
+              else hasOut = true;
+            }
+          }
+          vDist[vi] = hasOut ? 0 : (minD === INF ? 0 : minD);
+        }
+      }
+      function profileAt(vi2) {
+        var t = Math.min(1, vDist[vi2] / maxDist);
+        return Math.sqrt(Math.max(0, 1 - (1 - t) * (1 - t)));
+      }
+      var positions = [], colors = [], indices = [];
+      var fIndex = new Int32Array(vw * vh).fill(-1), bIndex = new Int32Array(vw * vh).fill(-1);
+      for (vy = 0; vy < vh; vy++) {
+        for (vx = 0; vx < vw; vx++) {
+          vi = vy * vw + vx;
+          if (!vActive[vi]) continue;
+          var cr = 0, cg = 0, cb = 0, cn = 0;
+          for (var a2 = 0; a2 < 2; a2++) {
+            for (var b2 = 0; b2 < 2; b2++) {
+              var cx3 = vx - 1 + b2, cy3 = vy - 1 + a2;
+              if (cx3 >= 0 && cy3 >= 0 && cx3 < gw && cy3 < gh && cells[cy3 * gw + cx3]) {
+                var idx3 = (cy3 * gw + cx3) * 3;
+                cr += cellColors[idx3]; cg += cellColors[idx3 + 1]; cb += cellColors[idx3 + 2]; cn++;
+              }
+            }
+          }
+          if (cn === 0) { cr = cg = cb = 0.75; cn = 1; }
+          var vr = cr / cn, vg = cg / cn, vb = cb / cn;
+          var bulge = bulgeMax * profileAt(vi);
+          var wx = (vx - gw / 2) * scale;
+          var wy = centerY + (gh / 2 - vy) * scale;
+          fIndex[vi] = positions.length / 3;
+          positions.push(wx, wy, halfT + bulge); colors.push(vr, vg, vb);
+          bIndex[vi] = positions.length / 3;
+          positions.push(wx, wy, -halfT - bulge); colors.push(vr, vg, vb);
+        }
+      }
+      for (gy = 0; gy < gh; gy++) {
+        for (gx = 0; gx < gw; gx++) {
+          if (!cells[gy * gw + gx]) continue;
+          var A = gy * vw + gx, B = A + 1, D = (gy + 1) * vw + gx, C = D + 1;
+          var aF = fIndex[A], bF = fIndex[B], cF = fIndex[C], dF = fIndex[D];
+          var aB = bIndex[A], bB = bIndex[B], cB = bIndex[C], dB = bIndex[D];
+          indices.push(aF, dF, cF, aF, cF, bF);
+          indices.push(aB, cB, dB, aB, bB, cB);
+          (function () {
+            function wall(pF, qF, pB, qB) { indices.push(pF, qF, qB, pF, qB, pB); }
+            if (gy === 0 || !cells[(gy - 1) * gw + gx]) wall(aF, bF, aB, bB);
+            if (gx === gw - 1 || !cells[gy * gw + gx + 1]) wall(bF, cF, bB, cB);
+            if (gy === gh - 1 || !cells[(gy + 1) * gw + gx]) wall(cF, dF, cB, dB);
+            if (gx === 0 || !cells[gy * gw + gx - 1]) wall(dF, aF, dB, aB);
+          })();
+        }
+      }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      var edgeMap = {};
+      for (var ti = 0; ti < indices.length; ti += 3) {
+        var tri = [indices[ti], indices[ti + 1], indices[ti + 2]];
+        for (var e = 0; e < 3; e++) {
+          var u1 = tri[e], v1 = tri[(e + 1) % 3];
+          var key = u1 < v1 ? (u1 + '_' + v1) : (v1 + '_' + u1);
+          edgeMap[key] = (edgeMap[key] || 0) + 1;
+        }
+      }
+      var badEdges = 0;
+      Object.keys(edgeMap).forEach(function (k) { if (edgeMap[k] !== 2) badEdges++; });
+      disposeOrnMesh();
+      var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.66, metalness: 0.0 });
+      mat.name = 'ornament';
+      var mesh = new THREE.Mesh(geo, mat);
+      mesh.name = 'ornament';
+      ornamentMesh = mesh;
+      scene.add(mesh);
+      setOrnStatus('✅ 已生成：' + gw + '×' + gh + ' 格，' + (indices.length / 3) + ' 个三角面，' +
+        (badEdges === 0 ? '网格封闭（水密）' : ('⚠ 有 ' + badEdges + ' 条非流形/开放边')) +
+        '；STL 单色，GLB 带原图颜色。');
+      applyToolVisibility();
+    } catch (err) {
+      if (window.console && console.log) console.log(err);
+      toast('摆件生成失败：' + (err && err.message ? err.message : err));
+    }
+  }
+
+  function setOrnImage(img) {
+    try {
+      ornImage = img;
+      ornSampleBuild(img);
+      ornComputeMask();
+      drawOrnPreview();
+      buildOrnament();
+      toast('已载入图片并生成 3D 摆件');
+    } catch (e) {
+      toast('图片处理失败：' + e.message);
+    }
+  }
+
+  function ornamentTriangles() {
+    if (!ornamentMesh) return [];
+    ornamentMesh.updateMatrixWorld(true);
+    var g = ornamentMesh.geometry;
+    var pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color, idx = g.index;
+    var mw = ornamentMesh.matrixWorld;
+    var nm = new THREE.Matrix3().getNormalMatrix(mw);
+    var items = [];
+    var a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    var na = new THREE.Vector3(), nb = new THREE.Vector3(), nc = new THREE.Vector3();
+    var n = idx ? idx.count : pos.count;
+    for (var i = 0; i < n; i += 3) {
+      var i0 = idx ? idx.getX(i) : i;
+      var i1 = idx ? idx.getX(i + 1) : i + 1;
+      var i2 = idx ? idx.getX(i + 2) : i + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(mw);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(mw);
+      c.fromBufferAttribute(pos, i2).applyMatrix4(mw);
+      na.fromBufferAttribute(nor, i0).applyMatrix3(nm).normalize();
+      nb.fromBufferAttribute(nor, i1).applyMatrix3(nm).normalize();
+      nc.fromBufferAttribute(nor, i2).applyMatrix3(nm).normalize();
+      var ca = col ? [col.getX(i0), col.getY(i0), col.getZ(i0)] : [0.7, 0.7, 0.7];
+      var cb = col ? [col.getX(i1), col.getY(i1), col.getZ(i1)] : [0.7, 0.7, 0.7];
+      var cc = col ? [col.getX(i2), col.getY(i2), col.getZ(i2)] : [0.7, 0.7, 0.7];
+      items.push({ a: a.clone(), b: b.clone(), c: c.clone(), na: na.clone(), nb: nb.clone(), nc: nc.clone(), ca: ca, cb: cb, cc: cc });
+    }
+    return items;
+  }
+
+  function exportOrnamentSTL() {
+    if (!ornamentMesh) { toast('请先选择图片生成摆件'); return; }
+    var items = ornamentTriangles();
+    if (!items.length) { toast('摆件没有三角面'); return; }
+    var zEl = document.getElementById('stlZUp');
+    var zUp = !!(zEl && zEl.checked);
+    var tf = exportTransform(items, zUp);
+    var out = ['solid craft_ornament'];
+    items.forEach(function (it) {
+      var A = tf.tp(it.a), B = tf.tp(it.b), C = tf.tp(it.c);
+      var n = faceNormal(A, B, C);
+      out.push('  facet normal ' + fmtN(n[0], 5) + ' ' + fmtN(n[1], 5) + ' ' + fmtN(n[2], 5));
+      out.push('    outer loop');
+      [A, B, C].forEach(function (p) {
+        out.push('      vertex ' + fmtN(p[0]) + ' ' + fmtN(p[1]) + ' ' + fmtN(p[2]));
+      });
+      out.push('    endloop');
+      out.push('  endfacet');
+    });
+    out.push('endsolid craft_ornament');
+    download(out.join('\n'), 'ornament.stl', 'text/plain');
+    toast('已导出 STL（高 ' + tf.mm + 'mm' + (zUp ? '，Z-up' : '，Y-up') + '）');
+  }
+
+  function exportOrnamentGLB() {
+    if (!ornamentMesh) { toast('请先选择图片生成摆件'); return; }
+    var items = ornamentTriangles();
+    if (!items.length) { toast('摆件没有三角面'); return; }
+    var tf = exportTransform(items, false);
+    var n = items.length * 3;
+    var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    var min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    var pi = 0, ni = 0, ci = 0;
+    items.forEach(function (it) {
+      var pts = [tf.tp(it.a), tf.tp(it.b), tf.tp(it.c)];
+      var ns = [it.na, it.nb, it.nc];
+      var cs = [it.ca, it.cb, it.cc];
+      for (var k = 0; k < 3; k++) {
+        var p = pts[k];
+        pos[pi++] = p[0]; pos[pi++] = p[1]; pos[pi++] = p[2];
+        for (var j = 0; j < 3; j++) {
+          if (p[j] < min[j]) min[j] = p[j];
+          if (p[j] > max[j]) max[j] = p[j];
+        }
+        var nn = ns[k];
+        nor[ni++] = nn.x; nor[ni++] = nn.y; nor[ni++] = nn.z;
+        var cv = cs[k];
+        col[ci++] = cv[0]; col[ci++] = cv[1]; col[ci++] = cv[2];
+      }
+    });
+    var chunks = [], bufferViews = [], accessors = [], off = 0;
+    function pad4b(x) { return (4 - (x % 4)) % 4; }
+    function addAcc(typed, type, count, minmax, target) {
+      var u8 = new Uint8Array(typed.buffer, typed.byteOffset, typed.byteLength);
+      var bv = { buffer: 0, byteOffset: off, byteLength: u8.length };
+      if (target) bv.target = target;
+      bufferViews.push(bv);
+      var copy = new Uint8Array(u8.length);
+      copy.set(u8);
+      chunks.push(copy);
+      var pd = pad4b(u8.length);
+      if (pd) chunks.push(new Uint8Array(pd));
+      off += u8.length + pd;
+      var acc = { bufferView: bufferViews.length - 1, componentType: 5126, count: count, type: type };
+      if (minmax) { acc.min = minmax[0]; acc.max = minmax[1]; }
+      accessors.push(acc);
+      return accessors.length - 1;
+    }
+    var posAcc = addAcc(pos, 'VEC3', n, [min, max], 34962);
+    var norAcc = addAcc(nor, 'VEC3', n, null, 34962);
+    var colAcc = addAcc(col, 'VEC3', n, null, 34962);
+    var gltf = {
+      asset: { version: '2.0', generator: 'craft-tools-ornament' },
+      scene: 0,
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: 'Ornament', mesh: 0 }],
+      meshes: [{ name: 'Ornament', primitives: [{ attributes: { POSITION: posAcc, NORMAL: norAcc, COLOR_0: colAcc }, material: 0, mode: 4 }] }],
+      materials: [{ name: 'ornament', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.68 }, doubleSided: true }],
+      accessors: accessors, bufferViews: bufferViews, buffers: [{ byteLength: off }]
+    };
+    var jsonBytes = new TextEncoder().encode(JSON.stringify(gltf));
+    var jsonPad = pad4b(jsonBytes.length);
+    var jsonLen = jsonBytes.length + jsonPad;
+    var totalLen = 12 + 8 + jsonLen + 8 + off;
+    var out = new ArrayBuffer(totalLen);
+    var dv = new DataView(out);
+    var u8 = new Uint8Array(out);
+    dv.setUint32(0, 0x46546C67, true);
+    dv.setUint32(4, 2, true);
+    dv.setUint32(8, totalLen, true);
+    dv.setUint32(12, jsonLen, true);
+    dv.setUint32(16, 0x4E4F534A, true);
+    u8.set(jsonBytes, 20);
+    for (var k2 = 0; k2 < jsonPad; k2++) u8[20 + jsonBytes.length + k2] = 0x20;
+    var binStart = 20 + jsonLen;
+    dv.setUint32(binStart, off, true);
+    dv.setUint32(binStart + 4, 0x004E4942, true);
+    var o2 = binStart + 8;
+    chunks.forEach(function (ch) { u8.set(ch, o2); o2 += ch.length; });
+    download(new Blob([out], { type: 'model/gltf-binary' }), 'ornament.glb', 'model/gltf-binary');
+    toast('已导出 GLB（带原图颜色，高 ' + tf.mm + 'mm）');
+  }
+
+
+  // ============================================================
+  // 首页演示 / 工具切换 / 初始化
+  // ============================================================
+  function buildDemo() {
+    var group = new THREE.Group();
+    group.name = 'demoHeart';
+    var W = 16, H = 14, cell = 0.145;
+    var baseGeo = new THREE.BoxGeometry(cell * 0.9, cell * 0.9, cell * 0.6);
+    var colors = [0xf48fb1, 0xe85d5d, 0xffd23f, 0x5b8dd9];
+    var lists = [[], [], [], []];
+    function inside(x, y) {
+      var cx = x - 7.5, cy = y - 6.2;
+      if (cy <= 0) {
+        var d1 = (cx + 3.2) * (cx + 3.2) + (cy + 1.8) * (cy + 1.8);
+        var d2 = (cx - 3.2) * (cx - 3.2) + (cy + 1.8) * (cy + 1.8);
+        return d1 <= 3.2 * 3.2 || d2 <= 3.2 * 3.2;
+      }
+      return Math.abs(cx) <= (6.4 - cy) * 0.95;
+    }
+    for (var y = 0; y < H; y++) {
+      for (var x = 0; x < W; x++) {
+        if (!inside(x, y)) continue;
+        var dx = x - 7.5, dy = y - 6.2;
+        var r2 = dx * dx + dy * dy;
+        var ci;
+        if (r2 < 2.2) ci = 2;
+        else if (r2 < 5.5) ci = 0;
+        else if ((x + y) % 5 === 0) ci = 3;
+        else ci = 1;
+        lists[ci].push([x, y]);
+      }
+    }
+    var dummy = new THREE.Object3D();
+    lists.forEach(function (list, ci) {
+      if (!list.length) return;
+      var mat = new THREE.MeshStandardMaterial({ color: colors[ci], roughness: 0.7, metalness: 0 });
+      var mesh = new THREE.InstancedMesh(baseGeo.clone(), mat, list.length);
+      list.forEach(function (p, k) {
+        dummy.position.set((p[0] - (W - 1) / 2) * cell, 1.25 + ((H - 1) / 2 - p[1]) * cell, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(k, dummy.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      group.add(mesh);
+    });
+    baseGeo.dispose();
+    group.visible = false;
+    scene.add(group);
+    demoGroup = group;
+  }
+
+  function applyToolVisibility() {
+    if (typeof patternVoxelGroup !== 'undefined' && patternVoxelGroup) {
+      patternVoxelGroup.visible = (currentTool === 'pattern' && !!patResult);
+    }
+    if (typeof ornamentMesh !== 'undefined' && ornamentMesh) {
+      ornamentMesh.visible = (currentTool === 'ornament');
+    }
+    if (typeof demoGroup !== 'undefined' && demoGroup) {
+      demoGroup.visible = (currentTool === 'home');
+    }
+    var hint = document.getElementById('emptyHint');
+    if (hint) {
+      if (currentTool === 'pattern' && !patResult) {
+        hint.textContent = '上传图片后，这里会实时显示 3D 体素预览';
+        hint.style.display = 'block';
+      } else if (currentTool === 'ornament' && !ornamentMesh) {
+        hint.textContent = '上传一张图片，自动抠图并生成 3D 摆件';
+        hint.style.display = 'block';
+      } else {
+        hint.style.display = 'none';
+      }
+    }
+  }
+
+  var MOBILE_QUERY = '(max-width: 820px), (pointer: coarse) and (max-width: 1024px)';
+  function isMobileLayout() {
+    try {
+      if (window.matchMedia) return window.matchMedia(MOBILE_QUERY).matches;
+    } catch (e) {}
+    return innerWidth <= 820;
+  }
+  function setSheet(open) {
+    try {
+      if (document.body) {
+        if (open) document.body.classList.add('sheet-open');
+        else document.body.classList.remove('sheet-open');
+      }
+    } catch (e) {}
+  }
+
+  var navMap = {
+    home: ['navHome', 'panelHome'],
+    pattern: ['navPattern', 'panelPattern'],
+    ornament: ['navOrnament', 'panelOrnament']
+  };
+  function switchTool(name) {
+    if (!navMap[name]) name = 'home';
+    currentTool = name;
+    try { document.body.setAttribute('data-tool', name); } catch (e) {}
+    Object.keys(navMap).forEach(function (k) {
+      var nb = document.getElementById(navMap[k][0]);
+      var pn = document.getElementById(navMap[k][1]);
+      if (nb) { if (k === name) nb.classList.add('active'); else nb.classList.remove('active'); }
+      if (pn) { if (k === name) pn.classList.add('active'); else pn.classList.remove('active'); }
+    });
+    if (name === 'pattern') {
+      patternActive = true;
+      if (patResult && !patternVoxelGroup) buildPatternVoxel();
+      applyToolVisibility();
+    } else {
+      patternActive = false;
+    }
+    if (name === 'ornament') {
+      if (ornImage && !ornamentMesh) buildOrnament();
+    }
+    applyToolVisibility();
+    if (isMobileLayout()) {
+      if (name === 'home') setSheet(false);
+      else setSheet(true);
+    }
+  }
+
+  (function bindCraftUI() {
+    var navs = [['navHome', 'home'], ['navPattern', 'pattern'], ['navOrnament', 'ornament']];
+    navs.forEach(function (pair) {
+      var el = document.getElementById(pair[0]);
+      if (el) el.addEventListener('click', function () { switchTool(pair[1]); });
+    });
+    var openP = document.getElementById('btnOpenPattern');
+    if (openP) openP.addEventListener('click', function () { switchTool('pattern'); });
+    var openO = document.getElementById('btnOpenOrnament');
+    if (openO) openO.addEventListener('click', function () { switchTool('ornament'); });
+
+    var toggle = document.getElementById('sheetToggle');
+    var close = document.getElementById('sheetClose');
+    var handle = document.getElementById('sheetHandle');
+    if (toggle) toggle.addEventListener('click', function () { setSheet(true); });
+    if (close) close.addEventListener('click', function () { setSheet(false); });
+    if (handle) {
+      handle.addEventListener('click', function () { if (isMobileLayout()) setSheet(!document.body.classList.contains('sheet-open')); });
+      var startY = null;
+      handle.addEventListener('touchstart', function (e) { if (e.touches && e.touches[0]) startY = e.touches[0].clientY; }, { passive: true });
+      handle.addEventListener('touchend', function (e) {
+        if (startY !== null && e.changedTouches && e.changedTouches[0] && e.changedTouches[0].clientY - startY > 28) setSheet(false);
+        startY = null;
+      }, { passive: true });
+    }
+
+    // ---------- 摆件工坊 UI ----------
+    var ornPick = document.getElementById('ornPickBtn');
+    var ornFile = document.getElementById('ornFile');
+    if (ornPick) ornPick.addEventListener('click', function () { if (ornFile) ornFile.click(); });
+    if (ornFile) ornFile.addEventListener('change', function (e) {
+      var f = e.target && e.target.files && e.target.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () { setOrnImage(img); };
+        img.onerror = function () { toast('图片加载失败'); };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+      e.target.value = '';
+    });
+    var cutOn = document.getElementById('ornCutoutOn');
+    var cutTol = document.getElementById('ornCutoutTol');
+    var cutTolVal = document.getElementById('ornCutoutTolVal');
+    if (cutOn) cutOn.checked = ornCutoutOn;
+    if (cutTol) cutTol.value = ornCutoutTol;
+    if (cutTolVal) cutTolVal.textContent = String(ornCutoutTol);
+    function recomputeOrn() {
+      if (!ornImage) return;
+      ornComputeMask();
+      drawOrnPreview();
+      buildOrnament();
+    }
+    if (cutOn) cutOn.addEventListener('change', function () {
+      ornCutoutOn = !!cutOn.checked;
+      recomputeOrn();
+    });
+    if (cutTol) cutTol.addEventListener('input', function () {
+      ornCutoutTol = parseFloat(cutTol.value) || 42;
+      if (cutTolVal) cutTolVal.textContent = String(Math.round(ornCutoutTol));
+      if (ornGenTimer) clearTimeout(ornGenTimer);
+      ornGenTimer = setTimeout(recomputeOrn, 140);
+    });
+    if (cutTol) cutTol.addEventListener('change', function () {
+      ornCutoutTol = parseFloat(cutTol.value) || 42;
+      recomputeOrn();
+    });
+    function bindOrnRange(id, valId, digits) {
+      var el = document.getElementById(id);
+      var out = document.getElementById(valId);
+      if (!el) return;
+      if (out) out.textContent = Number(el.value).toFixed(digits);
+      function sched() {
+        if (ornGenTimer) clearTimeout(ornGenTimer);
+        ornGenTimer = setTimeout(function () { if (ornImage) buildOrnament(); }, 120);
+      }
+      el.addEventListener('input', function () {
+        if (out) out.textContent = parseFloat(el.value).toFixed(digits);
+        sched();
+      });
+      el.addEventListener('change', function () {
+        if (out) out.textContent = parseFloat(el.value).toFixed(digits);
+        if (ornImage) buildOrnament();
+      });
+    }
+    bindOrnRange('ornThick', 'ornThickVal', 2);
+    bindOrnRange('ornInflate', 'ornInflateVal', 2);
+    var stlBtn = document.getElementById('ornStlBtn');
+    if (stlBtn) stlBtn.addEventListener('click', exportOrnamentSTL);
+    var glbBtn = document.getElementById('ornGlbBtn');
+    if (glbBtn) glbBtn.addEventListener('click', exportOrnamentGLB);
+    drawOrnPreview();
+  })();
+
+  syncPatternUI();
+  buildDemo();
+  switchTool('home');
+  resizeRenderer();
+  updateCamera();
+  window.addEventListener('resize', resizeRenderer);
+  window.addEventListener('orientationchange', function () { setTimeout(resizeRenderer, 250); });
+  if (window.visualViewport && window.visualViewport.addEventListener) {
+    window.visualViewport.addEventListener('resize', resizeRenderer);
+  }
+
+  var lastTime = 0;
+  function animate(now) {
+    requestAnimationFrame(animate);
+    var dt = 0.016;
+    if (lastTime) dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    var spinEl = document.getElementById('autoSpin');
+    if ((!spinEl || spinEl.checked) && !isDragging()) theta += 0.004 * (dt / 0.016);
+    updateCamera();
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+};
+
+  // ============================================================
+  // 3D 引擎加载器（多线路，本地兜底）
+  // ============================================================
+  (function () {
+    'use strict';
+    var loading = document.getElementById('loading');
+    var text = document.getElementById('loadingText');
+    var retry = document.getElementById('loadingRetry');
+    var isLocal = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    var localSrc = 'vendor/three.min.js';
+    var cdn = [
+      'https://gcore.jsdelivr.net/gh/CyanCat22/craft-tools@main/vendor/three.min.js',
+      'https://fastly.jsdelivr.net/gh/CyanCat22/craft-tools@main/vendor/three.min.js',
+      'https://cdn.jsdelivr.net/gh/CyanCat22/craft-tools@main/vendor/three.min.js'
+    ];
+    var sources = isLocal ? [localSrc].concat(cdn) : cdn.concat([localSrc]);
+    var idx = 0, booted = false;
+    function finish() {
+      if (!loading) return;
+      loading.classList.add('hide');
+      setTimeout(function () { if (loading && loading.parentNode) loading.parentNode.removeChild(loading); }, 260);
+    }
+    function fail(msg) {
+      if (!loading) return;
+      loading.classList.add('err');
+      loading.classList.remove('hide');
+      if (text) text.textContent = msg || '3D 引擎加载失败，请检查网络后重试';
+      if (retry) retry.style.display = 'inline-block';
+    }
+    function boot() {
+      if (booted) return;
+      booted = true;
+      try { window.__bootCraft(); }
+      catch (e) {
+        booted = false;
+        if (window.console) console.error(e);
+        fail('初始化失败：' + (e && e.message ? e.message : e));
+        return;
+      }
+      finish();
+    }
+    function cleanup(s) { if (s && s.parentNode) s.parentNode.removeChild(s); }
+    function tryNext() {
+      if (booted) return;
+      if (idx >= sources.length) {
+        fail('3D 引擎加载失败（线路较慢或被拦截）。可点重试，或下载到本地打开。');
+        return;
+      }
+      var src = sources[idx++];
+      if (text) text.textContent = idx === 1 ? '正在加载 3D 引擎…' : '当前线路较慢，正在切换加速线路…';
+      var s = document.createElement('script');
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        cleanup(s);
+        tryNext();
+      }, idx === 1 ? 8000 : 6000);
+      s.async = true;
+      s.src = src;
+      s.onload = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (window.THREE) { cleanup(s); boot(); }
+        else { cleanup(s); tryNext(); }
+      };
+      s.onerror = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cleanup(s);
+        tryNext();
+      };
+      document.head.appendChild(s);
+    }
+    if (retry) retry.addEventListener('click', function () {
+      if (loading) { loading.classList.remove('err'); loading.classList.remove('hide'); }
+      idx = 0;
+      if (text) text.textContent = '正在加载 3D 引擎…';
+      tryNext();
+    });
+    tryNext();
+  })();
+</script>
+</body>
+</html>
