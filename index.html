@@ -228,6 +228,14 @@
         <div class="row"><label class="lbl">缩放</label><input type="range" id="patZoom" min="1" max="3" step="0.05"><span class="val" id="patZoomVal">1.00</span></div>
       </div>
       <div class="sec">
+        <h4>图片预处理（卡通化）</h4>
+        <div class="checks"><label><input type="checkbox" id="patCartoonOn"> 开启卡通化（真实照片建议先勾选）</label></div>
+        <div class="row"><label class="lbl">平滑</label><input type="range" id="patCartoonSmooth" min="0" max="100" step="5"><span class="val" id="patCartoonSmoothVal">60</span></div>
+        <div class="row"><label class="lbl">色块数</label><input type="range" id="patCartoonColors" min="4" max="24" step="1"><span class="val" id="patCartoonColorsVal">10</span></div>
+        <div class="row"><label class="lbl">描边强度</label><input type="range" id="patCartoonEdge" min="0" max="100" step="5"><span class="val" id="patCartoonEdgeVal">55</span></div>
+        <div class="hintline">先磨皮 + 合并色块 + 描边，把照片转成色块卡通，再进入图纸 / 体素转换；上方裁剪预览会同步显示处理效果。</div>
+      </div>
+      <div class="sec">
         <h4>尺寸与色卡</h4>
         <div class="row"><label class="lbl">工艺</label>
           <select id="patCraft">
@@ -383,7 +391,8 @@ window.__bootCraft = function () {
     craft: 'bead', beadSize: '5', aida: '16', gridW: 40, cropAspect: 'auto', zoom: 1, cx: 0.5, cy: 0.5,
     paletteId: 'bead24', autoK: 12, customPalette: '', bgMode: 'keep', brightness: 0, contrast: 0, saturation: 0,
     gamma: 1, dither: 'none', strength: 100, edge: false, view: 'color', shape: 'cube',
-    sample: 'area', maxColors: 12, speckle: true
+    sample: 'area', maxColors: 12, speckle: true,
+    cartoonOn: false, cartoonSmooth: 60, cartoonColors: 10, cartoonEdge: 55
   };
   var state = { pattern: JSON.parse(JSON.stringify(DEFAULT_PAT)) };
   try {
@@ -608,6 +617,7 @@ window.__bootCraft = function () {
   var patImage = null;
   var patSrc = null;
   var patMaskCache = null;
+  var patCartoonResult = null;
   var patResult = null;
   var patternActive = false;
   var patternVoxelGroup = null;
@@ -970,6 +980,208 @@ window.__bootCraft = function () {
   }
 
   // ---------- 生成图纸 ----------
+  // ---------- 图片预处理：卡通化（磨皮 + 色彩量化 + Sobel 描边） ----------
+  function patCartoonKey() {
+    var p = state.pattern;
+    return [patImage ? String(patImage.src || '') : '', p.cartoonOn ? 1 : 0,
+      p.cartoonSmooth === undefined ? 60 : p.cartoonSmooth,
+      p.cartoonColors === undefined ? 10 : p.cartoonColors,
+      p.cartoonEdge === undefined ? 55 : p.cartoonEdge,
+      patSrc ? patSrc.w : 0, patSrc ? patSrc.h : 0].join('|');
+  }
+
+  function getCartoonResult() {
+    var p = state.pattern;
+    if (!p.cartoonOn || !patImage || !patSrc) return null;
+    var key = patCartoonKey();
+    if (patCartoonResult && patCartoonResult.key === key) return patCartoonResult;
+    try {
+      var sw = patSrc.w, sh = patSrc.h, n = sw * sh;
+      var c = document.createElement('canvas');
+      c.width = sw; c.height = sh;
+      var ctx = c.getContext('2d');
+      ctx.drawImage(patImage, 0, 0, sw, sh);
+      var imgData = ctx.getImageData(0, 0, sw, sh);
+      var data = imgData.data;
+      var r = new Float32Array(n), g = new Float32Array(n), b = new Float32Array(n), a = new Uint8Array(n);
+      for (var i = 0; i < n; i++) {
+        var j = i * 4;
+        r[i] = data[j]; g[i] = data[j + 1]; b[i] = data[j + 2]; a[i] = data[j + 3];
+      }
+      // 1) 分离式盒式模糊（0-3px）
+      var rad = Math.round((p.cartoonSmooth === undefined ? 60 : p.cartoonSmooth) / 100 * 3);
+      if (rad > 0) {
+        var win = rad * 2 + 1;
+        for (var iter = 0; iter < 2; iter++) {
+          var tr = new Float32Array(n), tg = new Float32Array(n), tb = new Float32Array(n);
+          var y, x, ii;
+          for (y = 0; y < sh; y++) {
+            var row = y * sw;
+            var sr = 0, sg = 0, sb = 0;
+            for (x = -rad; x <= rad; x++) {
+              var x0 = Math.min(sw - 1, Math.max(0, x));
+              ii = row + x0;
+              sr += r[ii]; sg += g[ii]; sb += b[ii];
+            }
+            for (x = 0; x < sw; x++) {
+              tr[row + x] = sr / win; tg[row + x] = sg / win; tb[row + x] = sb / win;
+              var xo = Math.min(sw - 1, Math.max(0, x - rad));
+              var xi = Math.min(sw - 1, Math.max(0, x + rad + 1));
+              sr += r[row + xi] - r[row + xo];
+              sg += g[row + xi] - g[row + xo];
+              sb += b[row + xi] - b[row + xo];
+            }
+          }
+          var vr = new Float32Array(n), vg = new Float32Array(n), vb = new Float32Array(n);
+          for (x = 0; x < sw; x++) {
+            var sr2 = 0, sg2 = 0, sb2 = 0;
+            for (var yy = -rad; yy <= rad; yy++) {
+              var y0 = Math.min(sh - 1, Math.max(0, yy));
+              ii = y0 * sw + x;
+              sr2 += tr[ii]; sg2 += tg[ii]; sb2 += tb[ii];
+            }
+            for (y = 0; y < sh; y++) {
+              var o3 = y * sw + x;
+              vr[o3] = sr2 / win; vg[o3] = sg2 / win; vb[o3] = sb2 / win;
+              var yo = Math.min(sh - 1, Math.max(0, y - rad));
+              var yi = Math.min(sh - 1, Math.max(0, y + rad + 1));
+              sr2 += tr[yi * sw + x] - tr[yo * sw + x];
+              sg2 += tg[yi * sw + x] - tg[yo * sw + x];
+              sb2 += tb[yi * sw + x] - tb[yo * sw + x];
+            }
+          }
+          r = vr; g = vg; b = vb;
+        }
+      }
+      // 2) 色块量化（RGB k-means）
+      var K = Math.max(2, Math.min(24, Math.round(p.cartoonColors || 10)));
+      var samples = [];
+      var step = Math.max(1, Math.floor(Math.sqrt(n / 9000)));
+      for (var sy = 0; sy < sh; sy += step) {
+        for (var sx = 0; sx < sw; sx += step) {
+          var si = sy * sw + sx;
+          if (a[si] < 128) continue;
+          samples.push([r[si], g[si], b[si]]);
+        }
+      }
+      if (samples.length > K) {
+        var centers = [samples[0].slice()];
+        while (centers.length < K) {
+          var best = null, bestD = -1;
+          var sstep = Math.max(1, Math.floor(samples.length / 2500));
+          for (var s1 = 0; s1 < samples.length; s1 += sstep) {
+            var sp1 = samples[s1];
+            var minD = Infinity;
+            for (var c1 = 0; c1 < centers.length; c1++) {
+              var ct1 = centers[c1];
+              var dx1 = ct1[0] - sp1[0], dy1 = ct1[1] - sp1[1], dz1 = ct1[2] - sp1[2];
+              var d1 = dx1 * dx1 + dy1 * dy1 + dz1 * dz1;
+              if (d1 < minD) minD = d1;
+            }
+            if (minD > bestD) { bestD = minD; best = sp1; }
+          }
+          if (!best) break;
+          centers.push(best.slice());
+        }
+        var sums;
+        for (var it = 0; it < 10; it++) {
+          sums = centers.map(function () { return [0, 0, 0, 0]; });
+          var sstep2 = Math.max(1, Math.floor(samples.length / 6000));
+          for (var s2 = 0; s2 < samples.length; s2 += sstep2) {
+            var sp2 = samples[s2];
+            var bi = 0, bd = Infinity;
+            for (var c2 = 0; c2 < centers.length; c2++) {
+              var ct2 = centers[c2];
+              var dx2 = ct2[0] - sp2[0], dy2 = ct2[1] - sp2[1], dz2 = ct2[2] - sp2[2];
+              var d2 = dx2 * dx2 + dy2 * dy2 + dz2 * dz2;
+              if (d2 < bd) { bd = d2; bi = c2; }
+            }
+            var sm = sums[bi];
+            sm[0] += sp2[0]; sm[1] += sp2[1]; sm[2] += sp2[2]; sm[3]++;
+          }
+          for (var c3 = 0; c3 < centers.length; c3++) {
+            if (sums[c3][3] > 0) centers[c3] = [sums[c3][0] / sums[c3][3], sums[c3][1] / sums[c3][3], sums[c3][2] / sums[c3][3]];
+          }
+        }
+        var cache = {};
+        var tr2 = new Float32Array(n), tg2 = new Float32Array(n), tb2 = new Float32Array(n);
+        for (var pi = 0; pi < n; pi++) {
+          var pr = r[pi], pg = g[pi], pb = b[pi];
+          var qkey = ((pr >> 3) << 10) | ((pg >> 3) << 5) | (pb >> 3);
+          var hit = cache[qkey];
+          if (hit === undefined) {
+            var bestI = 0, bestDist = Infinity;
+            for (var c4 = 0; c4 < centers.length; c4++) {
+              var cc4 = centers[c4];
+              var dd4 = (cc4[0] - pr) * (cc4[0] - pr) + (cc4[1] - pg) * (cc4[1] - pg) + (cc4[2] - pb) * (cc4[2] - pb);
+              if (dd4 < bestDist) { bestDist = dd4; bestI = c4; }
+            }
+            cache[qkey] = bestI;
+            hit = bestI;
+          }
+          var colq = centers[hit];
+          tr2[pi] = colq[0]; tg2[pi] = colq[1]; tb2[pi] = colq[2];
+        }
+        r = tr2; g = tg2; b = tb2;
+      }
+      // 3) Sobel 描边
+      var edgeStrength = (p.cartoonEdge === undefined ? 55 : p.cartoonEdge) / 100;
+      if (edgeStrength > 0) {
+        var lum = new Float32Array(n);
+        for (var li = 0; li < n; li++) lum[li] = 0.299 * r[li] + 0.587 * g[li] + 0.114 * b[li];
+        var edgeMask = new Uint8Array(n);
+        var thr = 85;
+        for (var ey = 1; ey < sh - 1; ey++) {
+          for (var ex = 1; ex < sw - 1; ex++) {
+            var ei = ey * sw + ex;
+            if (a[ei] < 128) continue;
+            var gx = (-lum[ei - sw - 1] - 2 * lum[ei - 1] - lum[ei + sw - 1] + lum[ei - sw + 1] + 2 * lum[ei + 1] + lum[ei + sw + 1]);
+            var gy = (-lum[ei - sw - 1] - 2 * lum[ei - sw] - lum[ei - sw + 1] + lum[ei + sw - 1] + 2 * lum[ei + sw] + lum[ei + sw + 1]);
+            if (Math.sqrt(gx * gx + gy * gy) > thr) edgeMask[ei] = 1;
+          }
+        }
+        var alphaLine = Math.min(1, edgeStrength * 1.15);
+        var lineR = 38, lineG = 30, lineB = 28;
+        var outR = new Float32Array(n), outG = new Float32Array(n), outB = new Float32Array(n);
+        for (var y2 = 0; y2 < sh; y2++) {
+          for (var x2 = 0; x2 < sw; x2++) {
+            var oi2 = y2 * sw + x2;
+            var isEdge = edgeMask[oi2];
+            if (!isEdge && edgeStrength >= 0.45) {
+              if (x2 > 0 && edgeMask[oi2 - 1]) isEdge = 1;
+              else if (x2 < sw - 1 && edgeMask[oi2 + 1]) isEdge = 1;
+              else if (y2 > 0 && edgeMask[oi2 - sw]) isEdge = 1;
+              else if (y2 < sh - 1 && edgeMask[oi2 + sw]) isEdge = 1;
+            }
+            if (isEdge) {
+              var aa = alphaLine * (edgeMask[oi2] ? 1 : 0.75);
+              outR[oi2] = r[oi2] * (1 - aa) + lineR * aa;
+              outG[oi2] = g[oi2] * (1 - aa) + lineG * aa;
+              outB[oi2] = b[oi2] * (1 - aa) + lineB * aa;
+            } else {
+              outR[oi2] = r[oi2]; outG[oi2] = g[oi2]; outB[oi2] = b[oi2];
+            }
+          }
+        }
+        r = outR; g = outG; b = outB;
+      }
+      for (var oi = 0; oi < n; oi++) {
+        var oj = oi * 4;
+        data[oj] = Math.max(0, Math.min(255, Math.round(r[oi])));
+        data[oj + 1] = Math.max(0, Math.min(255, Math.round(g[oi])));
+        data[oj + 2] = Math.max(0, Math.min(255, Math.round(b[oi])));
+      }
+      ctx.putImageData(imgData, 0, 0);
+      var procSrc = buildPatSource(c);
+      patCartoonResult = { key: key, canvas: c, src: procSrc };
+      return patCartoonResult;
+    } catch (err) {
+      patCartoonResult = null;
+      toast('卡通化处理失败：' + (err && err.message ? err.message : err));
+      return null;
+    }
+  }
+
   function drawPatCrop() {
     var cv = document.getElementById('patCrop');
     if (!cv || !cv.getContext) return;
@@ -991,7 +1203,8 @@ window.__bootCraft = function () {
     var dw = patImage.width * scale, dh = patImage.height * scale;
     var dx = (cw - dw) / 2, dy = (ch - dh) / 2;
     patCropView = { dx: dx, dy: dy, dw: dw, dh: dh };
-    ctx.drawImage(patImage, dx, dy, dw, dh);
+    var cartoon = getCartoonResult();
+    ctx.drawImage(cartoon ? cartoon.canvas : patImage, dx, dy, dw, dh);
     var cr = getPatCropRect();
     var rx = dx + cr.x * dw, ry = dy + cr.y * dh, rw = cr.w * dw, rh = cr.h * dh;
     ctx.fillStyle = 'rgba(30, 30, 30, .42)';
@@ -1167,7 +1380,8 @@ window.__bootCraft = function () {
       }
       if (W > 160) W = 160;
       var mask = (p.bgMode === 'cutout') ? getPatternMask() : null;
-      var src = patSrc;
+      var cartoon = getCartoonResult();
+      var src = cartoon ? cartoon.src : patSrc;
       var cx0 = cr.x * src.w, cy0 = cr.y * src.h, cw = cr.w * src.w, chh = cr.h * src.h;
       var nCells = W * H;
       var rArr = new Float32Array(nCells), gArr = new Float32Array(nCells), bArr = new Float32Array(nCells);
@@ -1807,6 +2021,14 @@ window.__bootCraft = function () {
     setV('patSample', p.sample || 'area');
     var spk = document.getElementById('patSpeckle');
     if (spk) spk.checked = p.speckle !== false;
+    var cOn = document.getElementById('patCartoonOn');
+    if (cOn) cOn.checked = !!p.cartoonOn;
+    setV('patCartoonSmooth', p.cartoonSmooth === undefined ? 60 : p.cartoonSmooth);
+    setT('patCartoonSmoothVal', String(Math.round(p.cartoonSmooth === undefined ? 60 : p.cartoonSmooth)));
+    setV('patCartoonColors', p.cartoonColors === undefined ? 10 : p.cartoonColors);
+    setT('patCartoonColorsVal', String(Math.round(p.cartoonColors === undefined ? 10 : p.cartoonColors)));
+    setV('patCartoonEdge', p.cartoonEdge === undefined ? 55 : p.cartoonEdge);
+    setT('patCartoonEdgeVal', String(Math.round(p.cartoonEdge === undefined ? 55 : p.cartoonEdge)));
     var ct = document.getElementById('patCustom');
     if (ct) ct.value = p.customPalette || '';
     setV('patBgMode', p.bgMode);
@@ -1925,12 +2147,13 @@ window.__bootCraft = function () {
       }
       el.addEventListener('input', function () {
         readVal();
-        if (key === 'zoom' || key === 'cropAspect') { drawPatCrop(); }
+        if (key === 'zoom' || key === 'cropAspect' || key.indexOf('cartoon') === 0) { drawPatCrop(); }
         saveState();
         scheduleGenerate();
       });
       el.addEventListener('change', function () {
         readVal();
+        if (key.indexOf('cartoon') === 0) drawPatCrop();
         generatePattern();
         saveState();
         commitHistory();
@@ -1945,6 +2168,9 @@ window.__bootCraft = function () {
     bindPatRange('patSat', 'patSatVal', 'saturation', 0);
     bindPatRange('patGamma', 'patGammaVal', 'gamma', 2);
     bindPatRange('patStrength', 'patStrengthVal', 'strength', 0);
+    bindPatRange('patCartoonSmooth', 'patCartoonSmoothVal', 'cartoonSmooth', 0);
+    bindPatRange('patCartoonColors', 'patCartoonColorsVal', 'cartoonColors', 0);
+    bindPatRange('patCartoonEdge', 'patCartoonEdgeVal', 'cartoonEdge', 0);
 
     function bindPatSelect(id, key, after) {
       var el = document.getElementById(id);
@@ -1978,6 +2204,15 @@ window.__bootCraft = function () {
     if (speckleEl) speckleEl.addEventListener('change', function () {
       state.pattern.speckle = !!speckleEl.checked;
       generatePattern(); saveState(); commitHistory();
+    });
+    var cartoonEl = document.getElementById('patCartoonOn');
+    if (cartoonEl) cartoonEl.addEventListener('change', function () {
+      state.pattern.cartoonOn = !!cartoonEl.checked;
+      drawPatCrop();
+      generatePattern();
+      saveState();
+      commitHistory();
+      toast(state.pattern.cartoonOn ? '已开启卡通化预处理' : '已关闭卡通化预处理');
     });
     var customBtn = document.getElementById('patCustomBtn');
     if (customBtn) customBtn.addEventListener('click', function () {
