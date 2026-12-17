@@ -136,26 +136,32 @@
   .modal-body canvas { display: block; margin: 0 auto; background: #fff; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
   .modal-body canvas.zoomed { max-width: none !important; }
   #sheetHandle, #sheetClose, #sheetToggle { display: none; }
-  @media (max-width: 820px), (pointer: coarse) and (max-width: 1024px) {
+  .mob { display: none; }
+  .mob { display: none; }
+  @media (max-width: 820px) and (orientation: portrait), (pointer: coarse) and (max-width: 1024px) and (orientation: portrait), (max-width: 500px) {
     #shell { display: block; }
-    #sidebar { width: 100%; height: auto; flex-direction: row; align-items: center; gap: 6px;
-      padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px; border-right: 0;
-      border-bottom: 1px solid rgba(0,0,0,.06); overflow-x: auto; position: relative; z-index: 12; }
-    .brand { padding: 0 4px 0 0; flex: none; gap: 5px; }
+    #sidebar { width: 100%; height: auto; flex-direction: row; align-items: center; gap: 4px;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px; border-right: 0;
+      border-bottom: 1px solid rgba(0,0,0,.06); overflow: hidden; position: fixed; top: 0; left: 0; right: 0; z-index: 12; }
+    .brand { padding: 0 6px 0 0; flex: none; gap: 4px; }
     .brand small { display: none; }
-    .brand b { font-size: 13px; white-space: nowrap; }
-    .brand .logo { font-size: 20px; }
-    nav { flex-direction: row; gap: 4px; }
-    .nav-btn { padding: 7px 10px; white-space: nowrap; width: auto; }
+    .brand b { font-size: 12px; white-space: nowrap; }
+    .brand .logo { font-size: 18px; }
+    nav { flex-direction: row; flex: 1; gap: 3px; min-width: 0; }
+    .nav-btn { flex: 1; min-width: 0; padding: 8px 4px; white-space: nowrap; justify-content: center; gap: 4px; }
     .nav-btn small { display: none; }
-    .nav-btn .ico { font-size: 16px; }
+    .nav-btn .ico { font-size: 15px; }
+    .nav-btn b { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+    .desk { display: none; }
+    .mob { display: inline; }
     .side-foot { display: none; }
-    #stage { position: fixed; inset: 0; z-index: 1; }
+    #stage { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1; }
     #controls { position: fixed; left: 0; right: 0; bottom: 0; width: 100%;
-      max-height: 66vh; max-height: 66dvh; border-radius: 22px 22px 0 0; border-right: 0;
+      max-height: 60vh; max-height: 60dvh; border-radius: 22px 22px 0 0; border-right: 0;
       padding: 4px 14px calc(14px + env(safe-area-inset-bottom, 0px));
       transform: translateY(115%); transition: transform .26s cubic-bezier(.2, .8, .25, 1);
-      box-shadow: 0 -8px 30px rgba(40, 60, 70, .2); z-index: 20; }
+      box-shadow: 0 -8px 30px rgba(40, 60, 70, .2); z-index: 20;
+      overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
     body.sheet-open #controls { transform: translateY(0); }
     #sheetHandle { display: flex; justify-content: center; padding: 8px 0 6px; cursor: pointer; position: sticky; top: 0; }
     #sheetHandle span { width: 44px; height: 5px; border-radius: 999px; background: #d9cfc0; }
@@ -187,10 +193,10 @@
   <aside id="sidebar">
     <div class="brand"><span class="logo">🧰</span><div><b>造物工具专栏</b><small>图片 → 图纸 · 3D 打印</small></div></div>
     <nav>
-      <button class="nav-btn active" id="navHome" data-tool="home"><span class="ico">🏠</span><span><b>专栏首页</b><small>工具入口与介绍</small></span></button>
-      <button class="nav-btn" id="navPattern" data-tool="pattern"><span class="ico">🧩</span><span><b>图纸工坊</b><small>拼豆 / 十字绣 / 3D 体素</small></span></button>
-      <button class="nav-btn" id="navText" data-tool="text"><span class="ico">🔤</span><span><b>艺术字工坊</b><small>人名 / 祝福语 / 英文 / 符号</small></span></button>
-      <button class="nav-btn" id="navOrnament" data-tool="ornament"><span class="ico">🧸</span><span><b>3D 摆件工坊</b><small>照片 → 充气浮雕 → STL/GLB</small></span></button>
+      <button class="nav-btn active" id="navHome" data-tool="home"><span class="ico">🏠</span><span><b><span class="desk">专栏首页</span><span class="mob">首页</span></b><small>工具入口与介绍</small></span></button>
+      <button class="nav-btn" id="navPattern" data-tool="pattern"><span class="ico">🧩</span><span><b><span class="desk">图纸工坊</span><span class="mob">图纸</span></b><small>拼豆 / 十字绣 / 3D 体素</small></span></button>
+      <button class="nav-btn" id="navText" data-tool="text"><span class="ico">🔤</span><span><b><span class="desk">艺术字工坊</span><span class="mob">艺术字</span></b><small>人名 / 祝福语 / 英文 / 符号</small></span></button>
+      <button class="nav-btn" id="navOrnament" data-tool="ornament"><span class="ico">🧸</span><span><b><span class="desk">3D 摆件工坊</span><span class="mob">摆件</span></b><small>照片 → 充气浮雕 → STL/GLB</small></span></button>
     </nav>
     <div class="side-foot">
       <label><input type="checkbox" id="autoSpin" checked> 自动旋转</label>
@@ -338,7 +344,7 @@
             <option value="18">Aida 18CT</option>
           </select>
         </div>
-        <div class="row" style="margin-top:7px">
+        <div class="btns" style="margin-top:7px">
           <button class="btn small ghost" id="patPreset29">29×29 单板</button>
           <button class="btn small ghost" id="patPreset52">52×52 大板</button>
           <button class="btn small ghost" id="patPreset80">80 格宽</button>
@@ -4914,7 +4920,7 @@ window.__bootCraft = function () {
     }
   }
 
-  var MOBILE_QUERY = '(max-width: 820px), (pointer: coarse) and (max-width: 1024px)';
+  var MOBILE_QUERY = '(max-width: 820px) and (orientation: portrait), (pointer: coarse) and (max-width: 1024px) and (orientation: portrait), (max-width: 500px)';
   function isMobileLayout() {
     try {
       if (window.matchMedia) return window.matchMedia(MOBILE_QUERY).matches;
@@ -4928,6 +4934,31 @@ window.__bootCraft = function () {
         else document.body.classList.remove('sheet-open');
       }
     } catch (e) {}
+    try { layoutMobileStage(); } catch (e) {}
+  }
+
+  function layoutMobileStage() {
+    if (!stageEl) return;
+    if (!isMobileLayout()) {
+      stageEl.style.top = '';
+      stageEl.style.bottom = '';
+      stageEl.style.height = '';
+      resizeRenderer();
+      return;
+    }
+    var sb = document.getElementById('sidebar');
+    var ctr = document.getElementById('controls');
+    var top = sb ? Math.round(sb.getBoundingClientRect().height) : 0;
+    var bottom = 0;
+    var open = document.body && document.body.classList && document.body.classList.contains('sheet-open');
+    if (open && ctr) {
+      var h = ctr.getBoundingClientRect().height;
+      if (h > 0) bottom = Math.round(h);
+    }
+    stageEl.style.top = top + 'px';
+    stageEl.style.bottom = bottom + 'px';
+    stageEl.style.height = 'auto';
+    resizeRenderer();
   }
 
   var navMap = {
@@ -4971,6 +5002,8 @@ window.__bootCraft = function () {
     if (isMobileLayout()) {
       if (name === 'home') setSheet(false);
       else setSheet(true);
+      layoutMobileStage();
+      setTimeout(function () { layoutMobileStage(); }, 280);
     }
   }
 
@@ -5075,12 +5108,12 @@ window.__bootCraft = function () {
   syncPatternUI();
   buildDemo();
   switchTool('home');
-  resizeRenderer();
+  layoutMobileStage();
   updateCamera();
-  window.addEventListener('resize', resizeRenderer);
-  window.addEventListener('orientationchange', function () { setTimeout(resizeRenderer, 250); });
+  window.addEventListener('resize', layoutMobileStage);
+  window.addEventListener('orientationchange', function () { setTimeout(layoutMobileStage, 280); });
   if (window.visualViewport && window.visualViewport.addEventListener) {
-    window.visualViewport.addEventListener('resize', resizeRenderer);
+    window.visualViewport.addEventListener('resize', layoutMobileStage);
   }
 
   var lastTime = 0;
