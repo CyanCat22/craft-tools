@@ -256,7 +256,7 @@
             <option value="cross">十字绣</option>
           </select>
         </div>
-        <div class="row"><label class="lbl">宽度(格)</label><input type="range" id="patGridW" min="16" max="160" step="1"><span class="val" id="patGridWVal">40</span></div>
+        <div class="row"><label class="lbl">宽度(格)</label><input type="range" id="patGridW" min="16" max="300" step="1"><span class="val" id="patGridWVal">40</span></div>
         <div class="hintline" id="patGridRec"></div>
         <div class="row" id="patBeadSizeRow"><label class="lbl">珠子规格</label>
           <select id="patBeadSize">
@@ -277,6 +277,9 @@
           <button class="btn small ghost" id="patPreset80">80 格宽</button>
           <button class="btn small ghost" id="patPreset120">120 格宽</button>
           <button class="btn small ghost" id="patPreset160">160 格宽</button>
+          <button class="btn small ghost" id="patPreset200">200 格宽</button>
+          <button class="btn small ghost" id="patPreset240">240 格宽</button>
+          <button class="btn small ghost" id="patPreset300">300 格宽</button>
         </div>
         <div class="row"><label class="lbl">色卡</label>
           <select id="patPalette">
@@ -386,10 +389,15 @@
         <div class="row"><label class="lbl">拼板分块</label>
           <select id="patBoard">
             <option value="0">不分板</option>
-            <option value="29">29×29 单板</option>
+            <option value="14">14×14 迷你板</option>
+            <option value="29">29×29 标准板</option>
             <option value="52">52×52 大板</option>
+            <option value="73">73×73 超大板</option>
+            <option value="100">100×100 巨幅板</option>
+            <option value="custom">自定义板尺寸</option>
           </select>
         </div>
+        <div class="row" id="patBoardCustomRow" style="display:none"><label class="lbl">自定义板</label><input type="number" id="patBoardCustom" min="10" max="160" step="1" value="100"><span class="lbl" style="width:auto">× 同样格数</span></div>
         <div class="btns">
           <button class="btn small" id="patPngBtn">下载图纸 PNG</button>
           <button class="btn small ghost" id="patPrintBtn">打印图纸 (A4)</button>
@@ -456,7 +464,7 @@ window.__bootCraft = function () {
     gamma: 1, dither: 'none', strength: 100, edge: false, view: 'color', shape: 'cube',
     sample: 'area', maxColors: 12, speckle: true,
     cartoonOn: false, cartoonSmooth: 60, cartoonSimplify: 60, cartoonColors: 10, cartoonEdge: 55,
-    autoMode: 'fidelity', mirror: false, board: '0'
+    autoMode: 'fidelity', mirror: false, board: '0', boardCustom: 100
   };
   var state = { pattern: JSON.parse(JSON.stringify(DEFAULT_PAT)) };
   try {
@@ -1567,6 +1575,17 @@ window.__bootCraft = function () {
     ctx.fillText('选择图片后生成拼豆 / 十字绣图纸', cw / 2, ch / 2 + 5);
   }
 
+  function getBoardSize() {
+    var b = state.pattern.board;
+    if (b === 'custom') {
+      var v = parseFloat(state.pattern.boardCustom);
+      if (isNaN(v)) v = 100;
+      return Math.max(10, Math.min(160, Math.round(v)));
+    }
+    var n = parseInt(b, 10);
+    return isNaN(n) ? 0 : Math.max(0, Math.min(160, n));
+  }
+
   function renderPatternPreview() {
     var pv = document.getElementById('patPreview');
     if (!pv || !pv.getContext) return;
@@ -1624,7 +1643,7 @@ window.__bootCraft = function () {
     ctx.strokeStyle = 'rgba(40,32,26,.85)';
     ctx.lineWidth = 2;
     ctx.strokeRect(ox, oy, gw, gh);
-    var boardOv = parseInt(state.pattern.board) || 0;
+    var boardOv = getBoardSize();
     if (boardOv > 0) {
       ctx.strokeStyle = 'rgba(255, 120, 30, .9)';
       ctx.lineWidth = Math.max(1.5, Math.min(3, cs * 0.28));
@@ -1920,14 +1939,14 @@ window.__bootCraft = function () {
     _lastPatError = null;
     try {
       var cr = getPatCropRect();
-      var W = Math.max(8, Math.min(160, Math.round(p.gridW)));
+      var W = Math.max(8, Math.min(300, Math.round(p.gridW)));
       var rawH = W * (cr.h * patImage.height) / (cr.w * patImage.width);
       var H = Math.max(8, Math.round(rawH));
-      if (H > 200) {
-        W = Math.max(8, Math.round(W * 200 / H));
-        H = 200;
+      if (H > 420) {
+        W = Math.max(8, Math.round(W * 420 / H));
+        H = 420;
       }
-      if (W > 160) W = 160;
+      if (W > 300) W = 300;
       var mask = (p.bgMode === 'cutout') ? getPatternMask() : null;
       var cartoon = getCartoonResult(p);
       var src = cartoon ? cartoon.src : patSrc;
@@ -2275,7 +2294,7 @@ window.__bootCraft = function () {
       var result = {
         W: W, H: H, cells: cells, palette: palette, paletteUsed: paletteUsed,
         stats: { totalCells: total, usedColors: paletteUsed.length, widthCm: wCm, heightCm: hCm, craft: p.craft },
-        ditherUsed: dither, paletteId: p.paletteId,
+        ditherUsed: dither, paletteId: p.paletteId, voxelTooLarge: false,
         _target: { r: rArr, g: gArr, b: bArr, blank: blank, luma: luma, weights: weights }
       };
       if (mutate) {
@@ -2330,6 +2349,11 @@ window.__bootCraft = function () {
   function buildPatternVoxel() {
     disposePatternVoxel();
     if (!patResult) return false;
+    if (patResult.stats.totalCells > 50000) {
+      patResult.voxelTooLarge = true;
+      return false;
+    }
+    patResult.voxelTooLarge = false;
     var W = patResult.W, H = patResult.H, cells = patResult.cells;
     var cellSize = 2.25 / Math.max(W, H);
     var shape = state.pattern.shape;
@@ -2386,8 +2410,8 @@ window.__bootCraft = function () {
     var used = patResult.paletteUsed;
     var craft = state.pattern.craft;
     var mirrored = !!state.pattern.mirror;
-    var boardSz = parseInt(state.pattern.board) || 0;
-    var cellPx = Math.max(10, Math.min(34, Math.floor(1600 / W)));
+    var boardSz = getBoardSize();
+    var cellPx = Math.max(8, Math.min(34, Math.floor(1600 / W)));
     var margin = 36;
     var headerH = 96;
     var footerH = 54;
@@ -2745,7 +2769,7 @@ window.__bootCraft = function () {
   function buildPatternPrintPages() {
     if (!patResult) return null;
     var W = patResult.W, H = patResult.H;
-    var boardSz = parseInt(state.pattern.board) || 0;
+    var boardSz = getBoardSize();
     if (boardSz === 0 && W <= 48 && H <= 62) {
       var single = renderPatternSheet('print');
       return single ? [single] : null;
@@ -2754,8 +2778,8 @@ window.__bootCraft = function () {
       var singleB = renderPatternSheet('print');
       return singleB ? [singleB] : null;
     }
-    var tileC = boardSz > 0 ? boardSz : 48;
-    var tileR = boardSz > 0 ? boardSz : 62;
+    var tileC = boardSz > 0 ? Math.min(boardSz, 64) : 48;
+    var tileR = boardSz > 0 ? Math.min(boardSz, 80) : 62;
     var tilesX = Math.ceil(W / tileC), tilesY = Math.ceil(H / tileR);
     var gridPages = tilesX * tilesY;
     var totalPages = gridPages + 1;
@@ -2921,6 +2945,9 @@ window.__bootCraft = function () {
     setV('patAutoMode', p.autoMode || 'fidelity');
     var mirEl = document.getElementById('patMirror'); if (mirEl) mirEl.checked = !!p.mirror;
     setV('patBoard', String(p.board || '0'));
+    setV('patBoardCustom', p.boardCustom === undefined ? 100 : p.boardCustom);
+    var boardCustomRow = document.getElementById('patBoardCustomRow');
+    if (boardCustomRow) boardCustomRow.style.display = (p.board === 'custom') ? 'flex' : 'none';
     try { if (patSrc) updateGridRecommendation(); } catch (e) {}
     updatePatVisibility();
   }
@@ -3224,7 +3251,7 @@ window.__bootCraft = function () {
     refParams.sample = 'edge';
     refParams.dither = 'none';
     var recInfo = recommendGridWidth();
-    var grids = [Math.max(8, Math.min(160, Math.round(base.gridW)))];
+    var grids = [Math.max(8, Math.min(300, Math.round(base.gridW)))];
     if (recInfo && recInfo.width !== grids[0]) grids.push(recInfo.width);
     var refTargets = {};
     function getRefTarget(gw) {
@@ -3297,6 +3324,43 @@ window.__bootCraft = function () {
         { cartoonOn: true, cartoonSmooth: 60, cartoonSimplify: 55, cartoonColors: 12, cartoonEdge: 45 }
       ];
       maxOpts = maxChoices([10, 16]);
+    }
+    // 超大图纸：自动减少候选组合，避免耗时过长
+    var cropAr = (function () {
+      var cr0 = getPatCropRect();
+      return (cr0.h * patImage.height) / (cr0.w * patImage.width);
+    })();
+    function estCells(gw) { return gw * Math.max(8, Math.round(gw * cropAr)); }
+    var maxEst = 0;
+    grids.forEach(function (g) { maxEst = Math.max(maxEst, estCells(g)); });
+    if (maxEst > 160000) {
+      var filtered = grids.filter(function (g) { return estCells(g) <= 160000; });
+      if (filtered.length) grids = filtered;
+      else grids = [Math.min.apply(null, grids)];
+      maxEst = 0;
+      grids.forEach(function (g) { maxEst = Math.max(maxEst, estCells(g)); });
+    }
+    var reduced = maxEst > 22000;
+    if (reduced) {
+      sampleOpts = ['edge'];
+      ditherOpts = [['none', 100]];
+      if (mode === 'fidelity') {
+        cartoonOpts = [
+          { cartoonOn: false },
+          { cartoonOn: true, cartoonSmooth: 55, cartoonSimplify: 25, cartoonColors: 20, cartoonEdge: 35 }
+        ];
+      } else if (mode === 'balanced') {
+        cartoonOpts = [
+          { cartoonOn: false },
+          { cartoonOn: true, cartoonSmooth: 60, cartoonSimplify: 50, cartoonColors: 14, cartoonEdge: 45 }
+        ];
+      } else {
+        cartoonOpts = [
+          { cartoonOn: false },
+          { cartoonOn: true, cartoonSmooth: 60, cartoonSimplify: 85, cartoonColors: 8, cartoonEdge: 45 }
+        ];
+      }
+      maxOpts = [maxOpts[maxOpts.length - 1]];
     }
     if (base.cartoonOn) {
       var curCartoon = {
@@ -3557,6 +3621,12 @@ window.__bootCraft = function () {
     if (p120) p120.addEventListener('click', function () { setGridWidth(120, null); toast('已切换：120 格宽（高细节）'); });
     var p160 = document.getElementById('patPreset160');
     if (p160) p160.addEventListener('click', function () { setGridWidth(160, null); toast('已切换：160 格宽（超高细节）'); });
+    var p200 = document.getElementById('patPreset200');
+    if (p200) p200.addEventListener('click', function () { setGridWidth(200, null); toast('已切换：200 格宽（巨幅细节）'); });
+    var p240 = document.getElementById('patPreset240');
+    if (p240) p240.addEventListener('click', function () { setGridWidth(240, null); toast('已切换：240 格宽（巨幅细节）'); });
+    var p300 = document.getElementById('patPreset300');
+    if (p300) p300.addEventListener('click', function () { setGridWidth(300, null); toast('已切换：300 格宽（超大图纸）'); });
     var autoModeEl = document.getElementById('patAutoMode');
     if (autoModeEl) autoModeEl.addEventListener('change', function () {
       state.pattern.autoMode = autoModeEl.value;
@@ -3617,11 +3687,33 @@ window.__bootCraft = function () {
     var boardEl = document.getElementById('patBoard');
     if (boardEl) boardEl.addEventListener('change', function () {
       state.pattern.board = boardEl.value;
+      var rowC = document.getElementById('patBoardCustomRow');
+      if (rowC) rowC.style.display = (boardEl.value === 'custom') ? 'flex' : 'none';
       renderPatternPreview();
       saveState();
       commitHistory();
-      toast(boardEl.value === '0' ? '已关闭拼板分块' : '拼板分块：' + boardEl.value + '×' + boardEl.value);
+      var bs = getBoardSize();
+      toast(bs === 0 ? '已关闭拼板分块' : '拼板分块：' + bs + '×' + bs);
     });
+    var boardCustomEl = document.getElementById('patBoardCustom');
+    if (boardCustomEl) {
+      var applyBoardCustom = function () {
+        var v = parseFloat(boardCustomEl.value);
+        if (isNaN(v)) return;
+        state.pattern.boardCustom = Math.max(10, Math.min(160, Math.round(v)));
+        if (state.pattern.board !== 'custom') return;
+        renderPatternPreview();
+        saveState();
+      };
+      boardCustomEl.addEventListener('input', function () {
+        state.pattern.boardCustom = Math.max(10, Math.min(160, Math.round(parseFloat(boardCustomEl.value) || 100)));
+        if (state.pattern.board === 'custom') { renderPatternPreview(); saveState(); }
+      });
+      boardCustomEl.addEventListener('change', function () {
+        applyBoardCustom();
+        if (state.pattern.board === 'custom') commitHistory();
+      });
+    }
     var editToolEl = document.getElementById('patEditTool');
     if (editToolEl) editToolEl.addEventListener('change', function () {
       patEditTool = editToolEl.value;
@@ -4272,6 +4364,9 @@ window.__bootCraft = function () {
     if (hint) {
       if (currentTool === 'pattern' && !patResult) {
         hint.textContent = '上传图片后，这里会实时显示 3D 体素预览';
+        hint.style.display = 'block';
+      } else if (currentTool === 'pattern' && patResult && patResult.voxelTooLarge) {
+        hint.textContent = '图纸较大（' + patResult.stats.totalCells + ' 颗），为保持流畅已暂停 3D 体素预览；2D 图纸与导出不受影响';
         hint.style.display = 'block';
       } else if (currentTool === 'ornament' && !ornamentMesh) {
         hint.textContent = '上传一张图片，自动抠图并生成 3D 摆件';
