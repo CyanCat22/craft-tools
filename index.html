@@ -244,7 +244,7 @@
             <option value="cross">十字绣</option>
           </select>
         </div>
-        <div class="row"><label class="lbl">宽度(格)</label><input type="range" id="patGridW" min="16" max="120" step="1"><span class="val" id="patGridWVal">40</span></div>
+        <div class="row"><label class="lbl">宽度(格)</label><input type="range" id="patGridW" min="16" max="160" step="1"><span class="val" id="patGridWVal">40</span></div>
         <div class="row" id="patBeadSizeRow"><label class="lbl">珠子规格</label>
           <select id="patBeadSize">
             <option value="5">5mm 标准</option>
@@ -262,6 +262,8 @@
           <button class="btn small ghost" id="patPreset29">29×29 单板</button>
           <button class="btn small ghost" id="patPreset52">52×52 大板</button>
           <button class="btn small ghost" id="patPreset80">80 格宽</button>
+          <button class="btn small ghost" id="patPreset120">120 格宽</button>
+          <button class="btn small ghost" id="patPreset160">160 格宽</button>
         </div>
         <div class="row"><label class="lbl">色卡</label>
           <select id="patPalette">
@@ -317,6 +319,13 @@
       </div>
       <div class="sec">
         <h4>图纸预览</h4>
+        <div class="row"><label class="lbl">优化倾向</label>
+          <select id="patAutoMode">
+            <option value="fidelity">保真还原（保留原貌）</option>
+            <option value="balanced">均衡</option>
+            <option value="simple">极简色块</option>
+          </select>
+        </div>
         <div class="btns">
           <button class="btn small ghost pat-view active" id="patViewColor">彩色</button>
           <button class="btn small ghost pat-view" id="patViewSymbol">符号</button>
@@ -327,7 +336,7 @@
         <canvas id="patPreview" width="512" height="320"></canvas>
         <div id="patStats" class="hintline"></div>
         <div id="patAutoInfo" class="hintline"></div>
-        <div class="hintline">“自动优化”会尝试多种卡通化 / 采样 / 用色上限 / 抖动组合，用 CIEDE2000 色差 + SSIM 自动挑失真最小的一组。</div>
+        <div class="hintline">“自动优化”会按所选倾向比较多种卡通化 / 采样 / 用色上限 / 抖动组合，用 CIEDE2000 色差 + SSIM 挑最优；细节多的图建议宽度 80–160 格并选用 48/72 色卡。</div>
         <div id="patLegend" class="pat-legend"></div>
       </div>
       <div class="sec">
@@ -399,7 +408,8 @@ window.__bootCraft = function () {
     paletteId: 'bead48', autoK: 12, customPalette: '', bgMode: 'keep', brightness: 0, contrast: 0, saturation: 0,
     gamma: 1, dither: 'none', strength: 100, edge: false, view: 'color', shape: 'cube',
     sample: 'area', maxColors: 12, speckle: true,
-    cartoonOn: false, cartoonSmooth: 60, cartoonSimplify: 60, cartoonColors: 10, cartoonEdge: 55
+    cartoonOn: false, cartoonSmooth: 60, cartoonSimplify: 60, cartoonColors: 10, cartoonEdge: 55,
+    autoMode: 'fidelity'
   };
   var state = { pattern: JSON.parse(JSON.stringify(DEFAULT_PAT)) };
   try {
@@ -2393,6 +2403,7 @@ window.__bootCraft = function () {
     var pe = document.getElementById('patEdge');
     if (pe) pe.checked = !!p.edge;
     setV('patShape', p.shape);
+    setV('patAutoMode', p.autoMode || 'fidelity');
     updatePatVisibility();
   }
 
@@ -2450,7 +2461,7 @@ window.__bootCraft = function () {
     return { de: sumE / sumW, ssim: ssim };
   }
 
-  function scoreResultWithRef(res, refOrig, refOwn) {
+  function scoreResultWithRef(res, refOrig, refOwn, mode) {
     var so = scoreAgainstRef(res, refOrig);
     if (!so) return null;
     var sc = refOwn ? scoreAgainstRef(res, refOwn) : so;
@@ -2474,8 +2485,10 @@ window.__bootCraft = function () {
     var transRate = pairs ? trans / pairs : 0;
     var baseO = so.de + 35 * (1 - so.ssim);
     var baseC = sc.de + 35 * (1 - sc.ssim);
-    // 以“还原简化后的目标图”为主，同时保留少量原图约束，鼓励更干净、过渡更少的拼豆图案
-    var score = 0.12 * baseO + 0.88 * baseC + 12 * transRate;
+    var wOrig = 0.85, wOwn = 0.15, wTrans = 4;
+    if (mode === 'balanced') { wOrig = 0.5; wOwn = 0.5; wTrans = 8; }
+    else if (mode === 'simple') { wOrig = 0.12; wOwn = 0.88; wTrans = 12; }
+    var score = wOrig * baseO + wOwn * baseC + wTrans * transRate;
     return {
       score: score,
       de: sc.de, ssim: sc.ssim,
@@ -2487,6 +2500,7 @@ window.__bootCraft = function () {
   function autoOptimizePattern() {
     if (!patImage || !patSrc) { toast('请先选择一张图片'); return; }
     var base = JSON.parse(JSON.stringify(state.pattern));
+    var mode = base.autoMode || 'fidelity';
     var refParams = JSON.parse(JSON.stringify(base));
     refParams.cartoonOn = false;
     refParams.sample = 'edge';
@@ -2516,27 +2530,55 @@ window.__bootCraft = function () {
     else if (paletteId === 'bead72') paletteLen = 72;
     else if (paletteId === 'dmc') paletteLen = DMC_DEFS.length;
     else if (paletteId === 'custom') paletteLen = parseCustomPalette(base.customPalette || '').length;
-    var maxOpts;
-    if (paletteId === 'auto' || paletteLen === 0) maxOpts = [base.maxColors || 12];
-    else {
-      maxOpts = [];
-      var m1 = Math.min(10, paletteLen), m2 = Math.min(16, paletteLen);
-      if (maxOpts.indexOf(m1) < 0) maxOpts.push(m1);
-      if (maxOpts.indexOf(m2) < 0) maxOpts.push(m2);
+    function maxChoices(vals) {
+      if (paletteId === 'auto' || paletteLen === 0) return [base.maxColors || 12];
+      var out = [];
+      vals.forEach(function (v) {
+        var m = Math.min(v, paletteLen);
+        if (m >= 2 && out.indexOf(m) < 0) out.push(m);
+      });
+      if (!out.length) out.push(Math.min(base.maxColors || 12, Math.max(2, paletteLen)));
+      return out;
     }
-    var sampleOpts = ['edge', 'dominant', 'area'];
-    var ditherOpts = [['none', 100], ['fs', 65]];
-    var cartoonOpts = [
-      { cartoonOn: false },
-      { cartoonOn: true, cartoonSmooth: 60, cartoonSimplify: 85, cartoonColors: 8, cartoonEdge: 45 },
-      { cartoonOn: true, cartoonSmooth: 60, cartoonSimplify: 55, cartoonColors: 12, cartoonEdge: 45 }
-    ];
+    var sampleOpts, ditherOpts, cartoonOpts, maxOpts;
+    if (mode === 'fidelity') {
+      sampleOpts = ['edge', 'area'];
+      ditherOpts = [['none', 100], ['fs', 65]];
+      cartoonOpts = [
+        { cartoonOn: false },
+        { cartoonOn: true, cartoonSmooth: 55, cartoonSimplify: 25, cartoonColors: 20, cartoonEdge: 35 },
+        { cartoonOn: true, cartoonSmooth: 55, cartoonSimplify: 40, cartoonColors: 16, cartoonEdge: 35 }
+      ];
+      maxOpts = maxChoices(paletteLen >= 72 ? [24, 32] : [16, 24]);
+    } else if (mode === 'balanced') {
+      sampleOpts = ['edge', 'dominant'];
+      ditherOpts = [['none', 100], ['fs', 65]];
+      cartoonOpts = [
+        { cartoonOn: false },
+        { cartoonOn: true, cartoonSmooth: 60, cartoonSimplify: 50, cartoonColors: 14, cartoonEdge: 45 }
+      ];
+      maxOpts = maxChoices(paletteLen >= 72 ? [16, 24] : [12, 16]);
+    } else {
+      sampleOpts = ['edge', 'dominant', 'area'];
+      ditherOpts = [['none', 100], ['fs', 65]];
+      cartoonOpts = [
+        { cartoonOn: false },
+        { cartoonOn: true, cartoonSmooth: 60, cartoonSimplify: 85, cartoonColors: 8, cartoonEdge: 45 },
+        { cartoonOn: true, cartoonSmooth: 60, cartoonSimplify: 55, cartoonColors: 12, cartoonEdge: 45 }
+      ];
+      maxOpts = maxChoices([10, 16]);
+    }
     if (base.cartoonOn) {
-      cartoonOpts.push({
+      var curCartoon = {
         cartoonOn: true, cartoonSmooth: base.cartoonSmooth,
         cartoonSimplify: base.cartoonSimplify === undefined ? 60 : base.cartoonSimplify,
         cartoonColors: base.cartoonColors, cartoonEdge: base.cartoonEdge
+      };
+      var dup = cartoonOpts.some(function (co) {
+        return co.cartoonOn && co.cartoonSmooth === curCartoon.cartoonSmooth && co.cartoonSimplify === curCartoon.cartoonSimplify &&
+          co.cartoonColors === curCartoon.cartoonColors && co.cartoonEdge === curCartoon.cartoonEdge;
       });
+      if (!dup) cartoonOpts.push(curCartoon);
     }
     cartoonOpts.forEach(function (co) {
       sampleOpts.forEach(function (sm) {
@@ -2561,7 +2603,7 @@ window.__bootCraft = function () {
       if (!res) continue;
       var ownT = res._target;
       if (ownT) { ownT.W = res.W; ownT.H = res.H; }
-      var sc = scoreResultWithRef(res, refT, ownT);
+      var sc = scoreResultWithRef(res, refT, ownT, mode);
       if (!sc) continue;
       if (sc.score < bestScore) { bestScore = sc.score; best = candidates[i]; bestMeta = sc; }
     }
@@ -2574,16 +2616,23 @@ window.__bootCraft = function () {
     commitHistory();
     var elapsed = (((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);
     var smpLabel = { edge: '边缘加权', dominant: '主导色', area: '平滑平均' }[best.sample] || best.sample;
+    var modeLabel = mode === 'fidelity' ? '保真还原' : (mode === 'balanced' ? '均衡' : '极简色块');
     var info = document.getElementById('patAutoInfo');
     if (info) {
-      info.textContent = '自动优化结果：' + (best.cartoonOn ? ('卡通化 ' + best.cartoonColors + '色块 / 简化' + (best.cartoonSimplify === undefined ? 60 : best.cartoonSimplify) + ' / 描边 ' + best.cartoonEdge) : '无卡通化') +
+      var detailTxt;
+      if (mode === 'simple') {
+        detailTxt = '简化还原 ΔE ' + bestMeta.de.toFixed(1) + ' · SSIM ' + bestMeta.ssim.toFixed(2) +
+          '（原图 ΔE ' + bestMeta.origDe.toFixed(1) + ' / SSIM ' + bestMeta.origSsim.toFixed(2) + '）';
+      } else {
+        detailTxt = '原图还原 ΔE ' + bestMeta.origDe.toFixed(1) + ' · SSIM ' + bestMeta.origSsim.toFixed(2);
+      }
+      info.textContent = '自动优化（' + modeLabel + '）：' + (best.cartoonOn ? ('卡通化 ' + best.cartoonColors + '色块 / 简化' + (best.cartoonSimplify === undefined ? 60 : best.cartoonSimplify) + ' / 描边 ' + best.cartoonEdge) : '无卡通化') +
         ' + ' + smpLabel + ' + 用色上限 ' + best.maxColors + ' + ' +
         (best.dither === 'none' ? '无抖动' : ('FS 抖动 ' + best.strength + '%')) +
-        ' · 还原 ΔE ' + bestMeta.de.toFixed(1) + ' · SSIM ' + bestMeta.ssim.toFixed(2) +
-        '（原图 ΔE ' + bestMeta.origDe.toFixed(1) + ' / SSIM ' + bestMeta.origSsim.toFixed(2) + '）' +
+        ' · ' + detailTxt +
         ' · 候选 ' + candidates.length + ' 组 · ' + Math.round(elapsed) + 'ms';
     }
-    toast('自动优化完成：ΔE ' + bestMeta.de.toFixed(1) + '，SSIM ' + bestMeta.ssim.toFixed(2));
+    toast('自动优化（' + modeLabel + '）完成：原图 ΔE ' + bestMeta.origDe.toFixed(1) + '，SSIM ' + bestMeta.origSsim.toFixed(2));
   }
 
   (function bindPatternUI() {
@@ -2760,6 +2809,16 @@ window.__bootCraft = function () {
     if (p52) p52.addEventListener('click', function () { setGridWidth(52, '1:1'); toast('已切换：52×52 大板（方形裁剪）'); });
     var p80 = document.getElementById('patPreset80');
     if (p80) p80.addEventListener('click', function () { setGridWidth(80, null); toast('已切换：80 格宽'); });
+    var p120 = document.getElementById('patPreset120');
+    if (p120) p120.addEventListener('click', function () { setGridWidth(120, null); toast('已切换：120 格宽（高细节）'); });
+    var p160 = document.getElementById('patPreset160');
+    if (p160) p160.addEventListener('click', function () { setGridWidth(160, null); toast('已切换：160 格宽（超高细节）'); });
+    var autoModeEl = document.getElementById('patAutoMode');
+    if (autoModeEl) autoModeEl.addEventListener('change', function () {
+      state.pattern.autoMode = autoModeEl.value;
+      saveState();
+      toast(autoModeEl.value === 'fidelity' ? '自动优化倾向：保真还原' : (autoModeEl.value === 'balanced' ? '自动优化倾向：均衡' : '自动优化倾向：极简色块'));
+    });
 
     // 视图切换
     [['patViewColor', 'color'], ['patViewSymbol', 'symbol'], ['patViewPrint', 'print']].forEach(function (pair) {
