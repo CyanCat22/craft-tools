@@ -88,6 +88,11 @@
   #patPreview { display: block; width: 100%; height: auto; margin-top: 7px; border-radius: 10px;
     background: #f3eee6; border: 1px solid #e7dfd3; }
   .pat-view.active { background: #ffb84d !important; color: #5a3c12 !important; font-weight: 600; }
+  .src-switch { display: flex; gap: 4px; background: #f3eee6; padding: 3px; border-radius: 12px; margin-bottom: 10px; }
+  .src-switch button { flex: 1; border: 0; background: transparent; border-radius: 9px; padding: 7px 0; font-size: 12px;
+    cursor: pointer; font-family: inherit; color: #7c7062; }
+  .src-switch button.active { background: #ffb84d; color: #5a3c12; font-weight: 700; }
+  .row input.color-in { flex: none; width: 40px; height: 30px; padding: 2px; border-radius: 8px; cursor: pointer; }
   .cand-box { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; margin-top: 7px; }
   .cand-card { flex: none; width: 152px; border: 1px solid #e7dfd3; border-radius: 12px; padding: 8px;
     background: #faf6ef; cursor: pointer; text-align: left; font-family: inherit; color: #5f5448; }
@@ -184,6 +189,7 @@
     <nav>
       <button class="nav-btn active" id="navHome" data-tool="home"><span class="ico">🏠</span><span><b>专栏首页</b><small>工具入口与介绍</small></span></button>
       <button class="nav-btn" id="navPattern" data-tool="pattern"><span class="ico">🧩</span><span><b>图纸工坊</b><small>拼豆 / 十字绣 / 3D 体素</small></span></button>
+      <button class="nav-btn" id="navText" data-tool="text"><span class="ico">🔤</span><span><b>艺术字工坊</b><small>人名 / 祝福语 / 英文 / 符号</small></span></button>
       <button class="nav-btn" id="navOrnament" data-tool="ornament"><span class="ico">🧸</span><span><b>3D 摆件工坊</b><small>照片 → 充气浮雕 → STL/GLB</small></span></button>
     </nav>
     <div class="side-foot">
@@ -206,6 +212,12 @@
           <button class="btn small" id="btnOpenPattern" data-open="pattern">进入图纸工坊</button></div>
       </div>
       <div class="tool-card">
+        <div class="tc-ico">🔤</div>
+        <div class="tc-body"><b>艺术字工坊</b>
+          <p>输入人名、祝福语、英文名或 ♥★ 符号，选圆体/宋体/手写体与描边、渐变、立体、泡泡、霓虹、彩虹、像素等艺术字效果，自动转成拼豆图纸与 3D 体素。</p>
+          <button class="btn small" id="btnOpenText">进入艺术字工坊</button></div>
+      </div>
+      <div class="tool-card">
         <div class="tc-ico">🧸</div>
         <div class="tc-body"><b>图转 3D 摆件工坊</b>
           <p>自动抠出主体轮廓 → 距离场充气成软胶挂件 / 浮雕 → 原图颜色 3D 预览 → 导出水密 STL / 彩色 GLB。</p>
@@ -222,7 +234,62 @@
     <!-- 图纸工坊 -->
     <div id="panelPattern" class="tool-panel">
       <div class="panel-title">🧩 拼豆 / 十字绣图纸工坊</div>
-      <div class="sec">
+      <div class="src-switch"><button id="patSrcImg" class="active">🖼 图片转图纸</button><button id="patSrcText">✨ 艺术字拼豆</button></div>
+      <div class="sec" id="patTextSec" style="display:none">
+        <h4>艺术字内容</h4>
+        <textarea id="patTextContent" placeholder="输入人名 / 祝福语 / 英文 / 符号，支持换行"></textarea>
+        <div class="btns">
+          <button class="btn small ghost" id="patTextEx1">生日快乐</button>
+          <button class="btn small ghost" id="patTextEx2">暴富</button>
+          <button class="btn small ghost" id="patTextEx3">LOVE</button>
+          <button class="btn small ghost" id="patTextEx4">♥ 谢谢 ♥</button>
+        </div>
+        <div class="row"><label class="lbl">字体</label>
+          <select id="patTextFont">
+            <option value="round">圆体（推荐）</option>
+            <option value="hei">黑体</option>
+            <option value="song">宋体</option>
+            <option value="kai">楷体</option>
+            <option value="hand">手写体</option>
+            <option value="pixel">像素等宽</option>
+          </select>
+        </div>
+        <div class="row"><label class="lbl">字重</label>
+          <select id="patTextWeight">
+            <option value="600">中等</option>
+            <option value="800">粗体</option>
+            <option value="900">特粗</option>
+          </select>
+        </div>
+        <div class="row"><label class="lbl">样式</label>
+          <select id="patTextEffect">
+            <option value="outline">描边字</option>
+            <option value="gradient">渐变字</option>
+            <option value="pop">双色错层</option>
+            <option value="3d">立体投影</option>
+            <option value="bubble">泡泡字</option>
+            <option value="neon">霓虹发光</option>
+            <option value="rainbow">彩虹渐变</option>
+            <option value="pixel">像素风</option>
+          </select>
+        </div>
+        <div class="row"><label class="lbl">排列</label>
+          <select id="patTextDir">
+            <option value="horizontal">横排</option>
+            <option value="vertical">竖排</option>
+          </select>
+        </div>
+        <div class="row"><label class="lbl">字距</label><input type="range" id="patTextSpacing" min="0" max="100" step="2"><span class="val" id="patTextSpacingVal">8</span></div>
+        <div class="row"><label class="lbl">行距</label><input type="range" id="patTextLineHeight" min="0.9" max="1.6" step="0.05"><span class="val" id="patTextLineHeightVal">1.15</span></div>
+        <div class="row"><label class="lbl">配色</label>
+          <input type="color" id="patTextColor1" class="color-in" title="主色">
+          <input type="color" id="patTextColor2" class="color-in" title="辅色（渐变 / 阴影 / 发光）">
+          <input type="color" id="patTextColor3" class="color-in" title="描边色">
+        </div>
+        <div class="checks"><label><input type="checkbox" id="patTextDeco"> 周围加星星 / 爱心装饰</label></div>
+        <div class="hintline">文字会自动适配画布并按字数推荐格数；默认透明底只保留字珠，可在下方「背景处理」改成保留纯色底板。</div>
+      </div>
+      <div class="sec" id="patImageSec">
         <h4>图片</h4>
         <div class="btns">
           <button class="btn" id="patPickBtn">选择图片</button>
@@ -239,7 +306,7 @@
         </div>
         <div class="row"><label class="lbl">缩放</label><input type="range" id="patZoom" min="1" max="3" step="0.05"><span class="val" id="patZoomVal">1.00</span></div>
       </div>
-      <div class="sec">
+      <div class="sec" id="patCartoonSec">
         <h4>图片预处理（卡通化）</h4>
         <div class="checks"><label><input type="checkbox" id="patCartoonOn"> 开启卡通化（真实照片建议先勾选）</label></div>
         <div class="row"><label class="lbl">平滑</label><input type="range" id="patCartoonSmooth" min="0" max="100" step="5"><span class="val" id="patCartoonSmoothVal">60</span></div>
@@ -464,7 +531,12 @@ window.__bootCraft = function () {
     gamma: 1, dither: 'none', strength: 100, edge: false, view: 'color', shape: 'cube',
     sample: 'area', maxColors: 12, speckle: true,
     cartoonOn: false, cartoonSmooth: 60, cartoonSimplify: 60, cartoonColors: 10, cartoonEdge: 55,
-    autoMode: 'fidelity', mirror: false, board: '0', boardCustom: 100
+    autoMode: 'fidelity', mirror: false, board: '0', boardCustom: 100,
+    sourceType: 'image',
+    text: {
+      content: '小佩', font: 'round', weight: '900', effect: 'outline', direction: 'horizontal',
+      spacing: 8, lineHeight: 1.15, color1: '#ff6b6b', color2: '#ffd93d', color3: '#3a2a1f', deco: true
+    }
   };
   var state = { pattern: JSON.parse(JSON.stringify(DEFAULT_PAT)) };
   try {
@@ -474,6 +546,9 @@ window.__bootCraft = function () {
       var parsedPat = JSON.parse(savedPat);
       if (parsedPat && typeof parsedPat === 'object') {
         Object.keys(DEFAULT_PAT).forEach(function (k) { if (parsedPat[k] !== undefined) state.pattern[k] = parsedPat[k]; });
+        if (parsedPat.text && typeof parsedPat.text === 'object') {
+          state.pattern.text = Object.assign({}, DEFAULT_PAT.text, parsedPat.text);
+        }
       }
     }
   } catch (e) {}
@@ -713,6 +788,11 @@ window.__bootCraft = function () {
     .concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), 'abcdefghijklmnopqrstuvwxyz'.split(''), '0123456789'.split(''));
 
   var patImage = null;
+  var patUserImage = null;
+  var patTextCanvas = null;
+  var patTextLastSig = '';
+  var patTextTimer = null;
+  var textRenderSeq = 0;
   var patSrc = null;
   var patMaskCache = null;
   var patCartoonResult = null;
@@ -1059,7 +1139,7 @@ window.__bootCraft = function () {
 
   function getPatternMask() {
     if (!patImage) return null;
-    var key = String(patImage.src || '') + '|' + cutoutTol;
+    var key = String(patImage.src || patImage.__key || '') + '|' + cutoutTol;
     if (patMaskCache && patMaskCache.key === key) return patMaskCache;
     var maxDim = 160;
     var sc = Math.min(1, maxDim / Math.max(patImage.width, patImage.height, 1));
@@ -1145,7 +1225,7 @@ window.__bootCraft = function () {
   // ---------- 图片预处理：卡通化（Kuwahara 保边平滑 + Lab 色块 + XDoG 描边） ----------
   var patCartoonCacheMap = {};
   function patCartoonKey(p) {
-    return [patImage ? String(patImage.src || '') : '', p.cartoonOn ? 1 : 0,
+    return [patImage ? String(patImage.src || patImage.__key || '') : '', p.cartoonOn ? 1 : 0,
       p.cartoonSmooth === undefined ? 60 : p.cartoonSmooth,
       p.cartoonSimplify === undefined ? 60 : p.cartoonSimplify,
       p.cartoonColors === undefined ? 10 : p.cartoonColors,
@@ -1513,6 +1593,290 @@ window.__bootCraft = function () {
     } catch (err) {
       toast('卡通化处理失败：' + (err && err.message ? err.message : err));
       return null;
+    }
+  }
+
+  // ============================================================
+  // 艺术字：文字 → 画布源图
+  // ============================================================
+  var TEXT_FONTS = {
+    round: '"Yuanti SC","Hiragino Maru Gothic ProN","PingFang SC","Microsoft YaHei","Heiti SC",sans-serif',
+    hei: '"PingFang SC","Microsoft YaHei","Heiti SC",sans-serif',
+    song: '"Songti SC","SimSun","STSong",serif',
+    kai: '"Kaiti SC","STKaiti","KaiTi",serif',
+    hand: '"Hannotate SC","HanziPen SC","Marker Felt","Comic Sans MS",cursive',
+    pixel: '"Courier New","Menlo","Consolas",monospace'
+  };
+
+  function rgbHex6(r, g, b) {
+    return '#' + [r, g, b].map(function (v) { return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'); }).join('');
+  }
+  function mixHexColor(a, b, t) {
+    var ca = hexToRgb(a), cb = hexToRgb(b);
+    return rgbHex6(ca[0] + (cb[0] - ca[0]) * t, ca[1] + (cb[1] - ca[1]) * t, ca[2] + (cb[2] - ca[2]) * t);
+  }
+  function drawStarShape(ctx, cx, cy, r, color, rot) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot || 0);
+    ctx.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var rad = (i % 2 === 0) ? r : r * 0.46;
+      var a = -Math.PI / 2 + i * Math.PI / 5;
+      var x = Math.cos(a) * rad, y = Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, r * 0.18);
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.restore();
+  }
+  function drawHeartShape(ctx, cx, cy, size, color) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    var s = size;
+    ctx.beginPath();
+    ctx.moveTo(0, s * 0.58);
+    ctx.bezierCurveTo(-s * 1.25, -s * 0.12, -s * 0.58, -s * 0.95, 0, -s * 0.32);
+    ctx.bezierCurveTo(s * 0.58, -s * 0.95, s * 1.25, -s * 0.12, 0, s * 0.58);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, s * 0.18);
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function measureTextLayout(ctx, cfg, F) {
+    var content = String(cfg.content === undefined ? '' : cfg.content).replace(/\r/g, '');
+    if (!content.trim()) content = '拼豆';
+    var lines = content.split('\n');
+    var fontStr = (cfg.weight || 900) + ' ' + F + 'px ' + (TEXT_FONTS[cfg.font] || TEXT_FONTS.round);
+    ctx.font = fontStr;
+    var spacing = Number(cfg.spacing === undefined ? 8 : cfg.spacing) / 100;
+    var gap = F * spacing * 0.42;
+    var glyphs = [];
+    var width = 0, height = 0;
+    if (cfg.direction !== 'vertical') {
+      var lineH = F * (Number(cfg.lineHeight) || 1.15);
+      var widths = [];
+      lines.forEach(function (line) {
+        var chars = Array.from(line);
+        var w = 0;
+        chars.forEach(function (ch, idx) {
+          var cw = ctx.measureText(ch).width || F * 0.6;
+          w += cw + (idx < chars.length - 1 ? gap : 0);
+        });
+        widths.push(w);
+        width = Math.max(width, w);
+      });
+      height = lines.length * lineH;
+      lines.forEach(function (line, li) {
+        var chars = Array.from(line);
+        var x = (width - widths[li]) / 2;
+        var y = li * lineH + lineH / 2;
+        chars.forEach(function (ch) {
+          var cw = ctx.measureText(ch).width || F * 0.6;
+          glyphs.push({ ch: ch, x: x + cw / 2, y: y, w: cw });
+          x += cw + gap;
+        });
+      });
+    } else {
+      var cols = lines;
+      var colGap = gap + F * 0.25;
+      var colW = F * 1.04;
+      var colHeights = cols.map(function (line) {
+        var chars = Array.from(line);
+        return chars.length * F * 0.98 + Math.max(0, chars.length - 1) * gap;
+      });
+      var maxH = Math.max.apply(null, colHeights.concat([F * 0.98]));
+      width = cols.length * colW + Math.max(0, cols.length - 1) * colGap;
+      height = maxH;
+      cols.forEach(function (line, ci) {
+        var chars = Array.from(line);
+        var x = ci * (colW + colGap) + colW / 2;
+        var y = (maxH - colHeights[ci]) / 2 + F * 0.49;
+        chars.forEach(function (ch) {
+          glyphs.push({ ch: ch, x: x, y: y, w: colW * 0.92 });
+          y += F * 0.98 + gap;
+        });
+      });
+    }
+    return { glyphs: glyphs, width: width, height: height, fontStr: fontStr, F: F };
+  }
+
+  function drawTextArtCanvas(cfg) {
+    var measureCv = document.createElement('canvas');
+    measureCv.width = 8; measureCv.height = 8;
+    var mctx = measureCv.getContext('2d');
+    var F0 = 100;
+    var base = measureTextLayout(mctx, cfg, F0);
+    var scale = Math.min(1200 / Math.max(1, base.width), 1000 / Math.max(1, base.height), 2.4);
+    scale = Math.max(0.5, scale);
+    var F = Math.max(48, Math.min(260, Math.round(F0 * scale)));
+    var layout = measureTextLayout(mctx, cfg, F);
+    var pad = Math.round(F * 0.62);
+    var cw = Math.ceil(layout.width + pad * 2);
+    var chh = Math.ceil(layout.height + pad * 2);
+    var canvas = document.createElement('canvas');
+    canvas.width = cw; canvas.height = chh;
+    var ctx = canvas.getContext('2d');
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = layout.fontStr;
+    var glyphs = layout.glyphs;
+    function drawPass(offsetX, offsetY, mode, fillStyle, strokeStyle, lineWidth, extra) {
+      ctx.save();
+      if (extra) Object.keys(extra).forEach(function (k) { ctx[k] = extra[k]; });
+      if (lineWidth) ctx.lineWidth = lineWidth;
+      if (strokeStyle) ctx.strokeStyle = strokeStyle;
+      if (fillStyle) ctx.fillStyle = fillStyle;
+      glyphs.forEach(function (g) {
+        var x = pad + g.x + offsetX, y = pad + g.y + offsetY;
+        if (mode === 'both' || mode === 'stroke') ctx.strokeText(g.ch, x, y);
+        if (mode === 'both' || mode === 'fill') ctx.fillText(g.ch, x, y);
+      });
+      ctx.restore();
+    }
+    var c1 = cfg.color1 || '#ff6b6b', c2 = cfg.color2 || '#ffd93d', c3 = cfg.color3 || '#3a2a1f';
+    var effect = cfg.effect || 'outline';
+    var w0 = pad, h0 = pad, bw = layout.width, bh = layout.height;
+    if (effect === 'gradient') {
+      var grad = ctx.createLinearGradient(w0, h0, w0 + bw, h0 + bh);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(1, c2);
+      drawPass(0, 0, 'stroke', c1, c3, F * 0.18);
+      drawPass(0, 0, 'fill', grad, c3, F * 0.18);
+    } else if (effect === 'pop') {
+      drawPass(F * 0.10, F * 0.12, 'both', c2, c3, F * 0.18);
+      drawPass(0, 0, 'both', c1, c3, F * 0.18);
+    } else if (effect === '3d') {
+      var depth = Math.round(F * 0.12);
+      for (var k = 6; k >= 1; k--) {
+        var ox = depth * k / 6, oy = depth * k / 6 * 1.15;
+        drawPass(ox, oy, 'both', c2, c3, F * 0.16);
+      }
+      drawPass(0, 0, 'both', c1, c3, F * 0.13);
+    } else if (effect === 'bubble') {
+      drawPass(0, 0, 'stroke', c1, c3, F * 0.32);
+      glyphs.forEach(function (g) {
+        var x = pad + g.x, y = pad + g.y;
+        var rg = ctx.createRadialGradient(x - F * 0.22, y - F * 0.26, F * 0.04, x, y, F * 0.72);
+        rg.addColorStop(0, '#ffffff');
+        rg.addColorStop(0.18, mixHexColor(c1, '#ffffff', 0.55));
+        rg.addColorStop(0.48, c1);
+        rg.addColorStop(1, mixHexColor(c1, '#000000', 0.18));
+        ctx.fillStyle = rg;
+        ctx.fillText(g.ch, x, y);
+        ctx.save();
+        ctx.globalAlpha = 0.65;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(x - g.w * 0.22, y - F * 0.26, F * 0.10, F * 0.055, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    } else if (effect === 'neon') {
+      drawPass(0, 0, 'stroke', c1, c1, F * 0.10, { shadowColor: c1, shadowBlur: F * 0.42 });
+      drawPass(0, 0, 'stroke', c1, c1, F * 0.12, { shadowColor: c1, shadowBlur: F * 0.22 });
+      drawPass(0, 0, 'fill', c2, c1, 0);
+    } else if (effect === 'rainbow') {
+      var rb = ctx.createLinearGradient(w0, h0, w0 + bw, h0);
+      var stops = ['#ff4d6d', '#ff9f43', '#ffe66d', '#51cf66', '#4dabf7', '#845ef7'];
+      stops.forEach(function (st, i) { rb.addColorStop(i / (stops.length - 1), st); });
+      drawPass(0, 0, 'stroke', c1, c3, F * 0.18);
+      drawPass(0, 0, 'fill', rb, c3, F * 0.18);
+    } else {
+      // outline / pixel 基础层
+      drawPass(0, 0, 'stroke', c1, c3, F * 0.20);
+      drawPass(0, 0, 'fill', c1, c3, 0);
+    }
+    if (cfg.deco) {
+      var ds = F * 0.21;
+      var decoPts = [
+        { x: pad * 0.38, y: pad * 0.38, type: 'star', color: c2 },
+        { x: cw - pad * 0.38, y: pad * 0.34, type: 'heart', color: c1 },
+        { x: pad * 0.36, y: chh - pad * 0.40, type: 'heart', color: c2 },
+        { x: cw - pad * 0.40, y: chh - pad * 0.42, type: 'star', color: c1 }
+      ];
+      decoPts.forEach(function (p) {
+        if (p.type === 'star') drawStarShape(ctx, p.x, p.y, ds, p.color, -0.15);
+        else drawHeartShape(ctx, p.x, p.y, ds, p.color);
+      });
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.arc(pad * 0.75, chh * 0.28, ds * 0.22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.arc(cw - pad * 0.68, chh * 0.72, ds * 0.20, 0, Math.PI * 2); ctx.fill();
+    }
+    if (effect === 'pixel' || cfg.font === 'pixel') {
+      var block = Math.max(4, Math.round(F * 0.075));
+      var sw2 = Math.max(8, Math.ceil(cw / block)), sh2 = Math.max(8, Math.ceil(chh / block));
+      var small = document.createElement('canvas');
+      small.width = sw2; small.height = sh2;
+      var sctx = small.getContext('2d');
+      sctx.imageSmoothingEnabled = false;
+      sctx.drawImage(canvas, 0, 0, sw2, sh2);
+      ctx.clearRect(0, 0, cw, chh);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(small, 0, 0, sw2, sh2, 0, 0, cw, chh);
+    }
+    return canvas;
+  }
+
+  function suggestTextGridWidth(cfg) {
+    var content = String(cfg.content || '拼豆');
+    var lines = content.split('\n');
+    if (cfg.direction === 'vertical') {
+      var cols = Math.max(1, lines.length);
+      return Math.max(40, Math.min(120, Math.round(16 * cols + 16)));
+    }
+    var maxUnits = 0;
+    lines.forEach(function (line) {
+      var units = 0;
+      Array.from(line).forEach(function (ch) {
+        units += /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch) ? 1 : 0.62;
+      });
+      if (units > maxUnits) maxUnits = units;
+    });
+    return Math.max(40, Math.min(280, Math.round(maxUnits * 22 + 18)));
+  }
+
+  function renderTextSource() {
+    if (state.pattern.sourceType !== 'text') return;
+    try {
+      var cfg = state.pattern.text || DEFAULT_PAT.text;
+      var canvas = drawTextArtCanvas(cfg);
+      textRenderSeq++;
+      canvas.__key = 'textcanvas:' + textRenderSeq;
+      patTextCanvas = canvas;
+      patImage = canvas;
+      patMaskCache = null;
+      state.pattern.zoom = 1;
+      state.pattern.cx = 0.5;
+      state.pattern.cy = 0.5;
+      disposePatternVoxel();
+      patSrc = buildPatSource(canvas);
+      autoCandEntries = [];
+      var candBox0 = document.getElementById('patCandBox');
+      if (candBox0) candBox0.innerHTML = '';
+      var sig = [cfg.content, cfg.font, cfg.weight, cfg.direction, cfg.spacing, cfg.lineHeight].join('|');
+      if (patTextLastSig !== sig) {
+        patTextLastSig = sig;
+        state.pattern.gridW = suggestTextGridWidth(cfg);
+      }
+      syncPatternUI();
+      updateGridRecommendation();
+      drawPatCrop();
+      generatePattern();
+      saveState();
+    } catch (e) {
+      toast('艺术字生成失败：' + (e && e.message ? e.message : e));
     }
   }
 
@@ -2884,6 +3248,17 @@ window.__bootCraft = function () {
   // ---------- 图纸 UI ----------
   function updatePatVisibility() {
     var p = state.pattern;
+    var isText = p.sourceType === 'text';
+    var imgSec = document.getElementById('patImageSec');
+    if (imgSec) imgSec.style.display = isText ? 'none' : 'block';
+    var textSec = document.getElementById('patTextSec');
+    if (textSec) textSec.style.display = isText ? 'block' : 'none';
+    var cartSec = document.getElementById('patCartoonSec');
+    if (cartSec) cartSec.style.display = isText ? 'none' : 'block';
+    var bImg = document.getElementById('patSrcImg');
+    if (bImg) { if (isText) bImg.classList.remove('active'); else bImg.classList.add('active'); }
+    var bTxt = document.getElementById('patSrcText');
+    if (bTxt) { if (isText) bTxt.classList.add('active'); else bTxt.classList.remove('active'); }
     var beadRow = document.getElementById('patBeadSizeRow');
     if (beadRow) beadRow.style.display = p.craft === 'bead' ? 'flex' : 'none';
     var aidaRow = document.getElementById('patAidaRow');
@@ -2909,7 +3284,7 @@ window.__bootCraft = function () {
 
   function syncPatternUI() {
     var p = state.pattern;
-    function setV(id, v) { var e = document.getElementById(id); if (e) e.value = v; }
+    function setV(id, v) { var e = document.getElementById(id); if (e) { var sv = String(v); if (e.value !== sv) e.value = sv; } }
     function setT(id, v) { var e = document.getElementById(id); if (e) e.textContent = v; }
     setV('patCraft', p.craft);
     setV('patBeadSize', String(p.beadSize));
@@ -2951,11 +3326,21 @@ window.__bootCraft = function () {
     setV('patBoardCustom', p.boardCustom === undefined ? 100 : p.boardCustom);
     var boardCustomRow = document.getElementById('patBoardCustomRow');
     if (boardCustomRow) boardCustomRow.style.display = (p.board === 'custom') ? 'flex' : 'none';
+    var tx = p.text || DEFAULT_PAT.text;
+    setV('patTextContent', tx.content);
+    setV('patTextFont', tx.font);
+    setV('patTextWeight', String(tx.weight));
+    setV('patTextEffect', tx.effect);
+    setV('patTextDir', tx.direction);
+    setV('patTextSpacing', tx.spacing); setT('patTextSpacingVal', String(Math.round(tx.spacing)));
+    setV('patTextLineHeight', tx.lineHeight); setT('patTextLineHeightVal', Number(tx.lineHeight).toFixed(2));
+    setV('patTextColor1', tx.color1); setV('patTextColor2', tx.color2); setV('patTextColor3', tx.color3);
+    var td = document.getElementById('patTextDeco'); if (td) td.checked = !!tx.deco;
     try { if (patSrc) updateGridRecommendation(); } catch (e) {}
     updatePatVisibility();
   }
 
-  function setPatImage(img) {
+  function applyPatternPipelineImage(img, showToast) {
     try {
       patImage = img;
       patMaskCache = null;
@@ -2972,11 +3357,54 @@ window.__bootCraft = function () {
       drawPatCrop();
       generatePattern();
       saveState();
-      commitHistory();
-      toast('已载入图片，生成 ' + (patResult ? patResult.W + '×' + patResult.H + ' 图纸' : '图纸'));
+      if (showToast) {
+        commitHistory();
+        toast('已载入图片，生成 ' + (patResult ? patResult.W + '×' + patResult.H + ' 图纸' : '图纸'));
+      }
     } catch (e) {
       toast('图片处理失败：' + e.message);
     }
+  }
+
+  function setPatImage(img) {
+    patUserImage = img;
+    state.pattern.sourceType = 'image';
+    applyPatternPipelineImage(img, true);
+  }
+
+  function setSourceMode(mode) {
+    mode = (mode === 'text') ? 'text' : 'image';
+    var changed = state.pattern.sourceType !== mode;
+    state.pattern.sourceType = mode;
+    if (mode === 'text') {
+      if (state.pattern.bgMode === 'keep') state.pattern.bgMode = 'alpha';
+      syncPatternUI();
+      renderTextSource();
+    } else {
+      syncPatternUI();
+      if (patUserImage) {
+        applyPatternPipelineImage(patUserImage, false);
+      } else {
+        patImage = null;
+        patSrc = null;
+        patMaskCache = null;
+        autoCandEntries = [];
+        disposePatternVoxel();
+        patResult = null;
+        drawPatPreviewPlaceholder();
+        renderPatLegend();
+        updatePatStats();
+        drawPatCrop();
+        updateGridRecommendation();
+        if (patternActive) {
+          buildPatternVoxel();
+          applyToolVisibility();
+        }
+      }
+      if (changed) toast('已切回图片转图纸');
+    }
+    saveState();
+    commitHistory();
   }
 
   function scoreAgainstRef(res, ref) {
@@ -3365,7 +3793,10 @@ window.__bootCraft = function () {
       }
       maxOpts = [maxOpts[maxOpts.length - 1]];
     }
-    if (base.cartoonOn) {
+    if (base.sourceType === 'text') {
+      cartoonOpts = [{ cartoonOn: false }];
+    }
+    if (base.cartoonOn && base.sourceType !== 'text') {
       var curCartoon = {
         cartoonOn: true, cartoonSmooth: base.cartoonSmooth,
         cartoonSimplify: base.cartoonSimplify === undefined ? 60 : base.cartoonSimplify,
@@ -3752,6 +4183,102 @@ window.__bootCraft = function () {
 
     drawPatCrop();
     drawPatPreviewPlaceholder();
+  })();
+
+  // ---------- 艺术字 UI 绑定 ----------
+  (function bindTextUI() {
+    var contentEl = document.getElementById('patTextContent');
+    if (contentEl) {
+      contentEl.addEventListener('input', function () {
+        state.pattern.text.content = contentEl.value;
+        saveState();
+        if (patTextTimer) clearTimeout(patTextTimer);
+        patTextTimer = setTimeout(renderTextSource, 240);
+      });
+      contentEl.addEventListener('change', function () {
+        state.pattern.text.content = contentEl.value;
+        renderTextSource();
+        saveState();
+        commitHistory();
+      });
+    }
+    [['patTextEx1', '生日快乐'], ['patTextEx2', '暴富'], ['patTextEx3', 'LOVE'], ['patTextEx4', '♥ 谢谢 ♥']].forEach(function (pair) {
+      var b = document.getElementById(pair[0]);
+      if (b) b.addEventListener('click', function () {
+        state.pattern.text.content = pair[1];
+        if (contentEl) contentEl.value = pair[1];
+        renderTextSource();
+        saveState();
+        commitHistory();
+      });
+    });
+    function bindTextSelect(id, key) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', function () {
+        state.pattern.text[key] = el.value;
+        renderTextSource();
+        saveState();
+        commitHistory();
+      });
+    }
+    bindTextSelect('patTextFont', 'font');
+    bindTextSelect('patTextWeight', 'weight');
+    bindTextSelect('patTextEffect', 'effect');
+    bindTextSelect('patTextDir', 'direction');
+    function bindTextRange(id, outId, key, digits) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var out = document.getElementById(outId);
+      function readVal() {
+        var v = parseFloat(el.value);
+        if (isNaN(v)) return;
+        state.pattern.text[key] = v;
+        if (out) out.textContent = digits === 0 ? String(Math.round(v)) : v.toFixed(digits);
+      }
+      el.addEventListener('input', function () {
+        readVal();
+        saveState();
+        if (patTextTimer) clearTimeout(patTextTimer);
+        patTextTimer = setTimeout(renderTextSource, 160);
+      });
+      el.addEventListener('change', function () {
+        readVal();
+        renderTextSource();
+        saveState();
+        commitHistory();
+      });
+    }
+    bindTextRange('patTextSpacing', 'patTextSpacingVal', 'spacing', 0);
+    bindTextRange('patTextLineHeight', 'patTextLineHeightVal', 'lineHeight', 2);
+    ['patTextColor1', 'patTextColor2', 'patTextColor3'].forEach(function (id, idx) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var key = 'color' + (idx + 1);
+      el.addEventListener('input', function () {
+        state.pattern.text[key] = el.value;
+        saveState();
+        if (patTextTimer) clearTimeout(patTextTimer);
+        patTextTimer = setTimeout(renderTextSource, 140);
+      });
+      el.addEventListener('change', function () {
+        state.pattern.text[key] = el.value;
+        renderTextSource();
+        saveState();
+        commitHistory();
+      });
+    });
+    var decoEl = document.getElementById('patTextDeco');
+    if (decoEl) decoEl.addEventListener('change', function () {
+      state.pattern.text.deco = !!decoEl.checked;
+      renderTextSource();
+      saveState();
+      commitHistory();
+    });
+    var srcImg = document.getElementById('patSrcImg');
+    if (srcImg) srcImg.addEventListener('click', function () { switchTool('pattern'); });
+    var srcTxt = document.getElementById('patSrcText');
+    if (srcTxt) srcTxt.addEventListener('click', function () { switchTool('text'); });
   })();
 
 
@@ -4354,8 +4881,9 @@ window.__bootCraft = function () {
   }
 
   function applyToolVisibility() {
+    var isPatLike = (currentTool === 'pattern' || currentTool === 'text');
     if (typeof patternVoxelGroup !== 'undefined' && patternVoxelGroup) {
-      patternVoxelGroup.visible = (currentTool === 'pattern' && !!patResult);
+      patternVoxelGroup.visible = (isPatLike && !!patResult);
     }
     if (typeof ornamentMesh !== 'undefined' && ornamentMesh) {
       ornamentMesh.visible = (currentTool === 'ornament');
@@ -4365,10 +4893,10 @@ window.__bootCraft = function () {
     }
     var hint = document.getElementById('emptyHint');
     if (hint) {
-      if (currentTool === 'pattern' && !patResult) {
-        hint.textContent = '上传图片后，这里会实时显示 3D 体素预览';
+      if (isPatLike && !patResult) {
+        hint.textContent = state.pattern.sourceType === 'text' ? '输入文字后，这里会实时显示 3D 体素预览' : '上传图片后，这里会实时显示 3D 体素预览';
         hint.style.display = 'block';
-      } else if (currentTool === 'pattern' && patResult && patResult.voxelTooLarge) {
+      } else if (isPatLike && patResult && patResult.voxelTooLarge) {
         hint.textContent = '图纸较大（' + patResult.stats.totalCells + ' 颗），为保持流畅已暂停 3D 体素预览；2D 图纸与导出不受影响';
         hint.style.display = 'block';
       } else if (currentTool === 'ornament' && !ornamentMesh) {
@@ -4399,21 +4927,33 @@ window.__bootCraft = function () {
   var navMap = {
     home: ['navHome', 'panelHome'],
     pattern: ['navPattern', 'panelPattern'],
+    text: ['navText', 'panelPattern'],
     ornament: ['navOrnament', 'panelOrnament']
   };
+  var PANEL_IDS = ['panelHome', 'panelPattern', 'panelOrnament'];
   function switchTool(name) {
     if (!navMap[name]) name = 'home';
     currentTool = name;
     try { document.body.setAttribute('data-tool', name); } catch (e) {}
     Object.keys(navMap).forEach(function (k) {
       var nb = document.getElementById(navMap[k][0]);
-      var pn = document.getElementById(navMap[k][1]);
       if (nb) { if (k === name) nb.classList.add('active'); else nb.classList.remove('active'); }
-      if (pn) { if (k === name) pn.classList.add('active'); else pn.classList.remove('active'); }
     });
-    if (name === 'pattern') {
+    var activePanel = name === 'home' ? 'panelHome' : (name === 'ornament' ? 'panelOrnament' : 'panelPattern');
+    PANEL_IDS.forEach(function (pid) {
+      var pn = document.getElementById(pid);
+      if (pn) { if (pid === activePanel) pn.classList.add('active'); else pn.classList.remove('active'); }
+    });
+    var isPatLike = (name === 'pattern' || name === 'text');
+    if (isPatLike) {
       patternActive = true;
-      if (patResult && !patternVoxelGroup) buildPatternVoxel();
+      var wantMode = name === 'text' ? 'text' : 'image';
+      if (state.pattern.sourceType !== wantMode) {
+        setSourceMode(wantMode);
+      } else {
+        syncPatternUI();
+        if (patResult && !patternVoxelGroup) buildPatternVoxel();
+      }
       applyToolVisibility();
     } else {
       patternActive = false;
@@ -4429,13 +4969,15 @@ window.__bootCraft = function () {
   }
 
   (function bindCraftUI() {
-    var navs = [['navHome', 'home'], ['navPattern', 'pattern'], ['navOrnament', 'ornament']];
+    var navs = [['navHome', 'home'], ['navPattern', 'pattern'], ['navText', 'text'], ['navOrnament', 'ornament']];
     navs.forEach(function (pair) {
       var el = document.getElementById(pair[0]);
       if (el) el.addEventListener('click', function () { switchTool(pair[1]); });
     });
     var openP = document.getElementById('btnOpenPattern');
     if (openP) openP.addEventListener('click', function () { switchTool('pattern'); });
+    var openT = document.getElementById('btnOpenText');
+    if (openT) openT.addEventListener('click', function () { switchTool('text'); });
     var openO = document.getElementById('btnOpenOrnament');
     if (openO) openO.addEventListener('click', function () { switchTool('ornament'); });
 
