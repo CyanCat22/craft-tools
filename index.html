@@ -260,6 +260,8 @@
             <option value="pixel">像素等宽</option>
           </select>
         </div>
+        <div class="btns"><button class="btn small ghost" id="patTextFontBtn">上传自定义字体（TTF / OTF / WOFF）</button>
+          <input type="file" id="patTextFontFile" accept=".ttf,.otf,.woff,.woff2" style="display:none"></div>
         <div class="row"><label class="lbl">字重</label>
           <select id="patTextWeight">
             <option value="600">中等</option>
@@ -287,13 +289,14 @@
         </div>
         <div class="row"><label class="lbl">字距</label><input type="range" id="patTextSpacing" min="0" max="100" step="2"><span class="val" id="patTextSpacingVal">8</span></div>
         <div class="row"><label class="lbl">行距</label><input type="range" id="patTextLineHeight" min="0.9" max="1.6" step="0.05"><span class="val" id="patTextLineHeightVal">1.15</span></div>
+        <div class="row"><label class="lbl">弧形/环绕</label><input type="range" id="patTextCurve" min="-100" max="100" step="5"><span class="val" id="patTextCurveVal">0</span></div>
         <div class="row"><label class="lbl">配色</label>
           <input type="color" id="patTextColor1" class="color-in" title="主色">
           <input type="color" id="patTextColor2" class="color-in" title="辅色（渐变 / 阴影 / 发光）">
           <input type="color" id="patTextColor3" class="color-in" title="描边色">
         </div>
         <div class="checks"><label><input type="checkbox" id="patTextDeco"> 周围加星星 / 爱心装饰</label></div>
-        <div class="hintline">文字会自动适配画布并按字数推荐格数；默认透明底只保留字珠，可在下方「背景处理」改成保留纯色底板。</div>
+        <div class="hintline">文字会自动适配画布并按字数推荐格数；弧形 0 为直线、正值上拱/环绕、负值下弯；可上传 TTF/OTF/WOFF 自定义字体。默认透明底只保留字珠，可在下方「背景处理」改成保留纯色底板。</div>
       </div>
       <div class="sec" id="patImageSec">
         <h4>图片</h4>
@@ -301,7 +304,7 @@
           <button class="btn" id="patPickBtn">选择图片</button>
         </div>
         <canvas id="patCrop" width="512" height="240"></canvas>
-        <div class="hintline">在裁剪框内拖动可移动取景，或用缩放滑块调整范围。</div>
+        <div class="hintline">在裁剪框内拖动可移动取景，或用缩放滑块调整范围；也支持 Ctrl+V 粘贴截图或把图片拖进页面。</div>
         <div class="row"><label class="lbl">裁剪比例</label>
           <select id="patCropAspect">
             <option value="auto">原比例</option>
@@ -538,10 +541,10 @@ window.__bootCraft = function () {
     sample: 'area', maxColors: 12, speckle: true,
     cartoonOn: false, cartoonSmooth: 60, cartoonSimplify: 60, cartoonColors: 10, cartoonEdge: 55,
     autoMode: 'fidelity', mirror: false, board: '0', boardCustom: 100,
-    sourceType: 'image',
+    sourceType: 'image', textGridManual: false,
     text: {
       content: '拼豆', font: 'round', weight: '600', effect: 'outline', direction: 'horizontal',
-      spacing: 6, lineHeight: 1.15, color1: '#f28b82', color2: '#ffd166', color3: '#4a3a30', deco: false
+      spacing: 6, lineHeight: 1.15, curve: 0, color1: '#f28b82', color2: '#ffd166', color3: '#4a3a30', deco: false
     }
   };
   var state = { pattern: JSON.parse(JSON.stringify(DEFAULT_PAT)) };
@@ -568,6 +571,43 @@ window.__bootCraft = function () {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.pattern)); } catch (e) {}
   }
   function commitHistory() {}
+
+  // ---------- IndexedDB 工作区持久化 ----------
+  var idbOpenPromise = null;
+  function openWorkspaceDB() {
+    if (idbOpenPromise) return idbOpenPromise;
+    idbOpenPromise = new Promise(function (resolve, reject) {
+      if (typeof indexedDB === 'undefined') { reject(new Error('no indexedDB')); return; }
+      var req = indexedDB.open('craft-tools-workspace', 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('indexedDB error')); };
+    }).catch(function (e) { idbOpenPromise = null; throw e; });
+    return idbOpenPromise;
+  }
+  function idbSet(key, value) {
+    return openWorkspaceDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('kv', 'readwrite');
+        var req = tx.objectStore('kv').put(value, key);
+        req.onsuccess = function () { resolve(true); };
+        req.onerror = function () { reject(req.error); };
+      });
+    }).catch(function () { return false; });
+  }
+  function idbGet(key) {
+    return openWorkspaceDB().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction('kv', 'readonly');
+        var req = tx.objectStore('kv').get(key);
+        req.onsuccess = function () { resolve(req.result === undefined ? null : req.result); };
+        req.onerror = function () { resolve(null); };
+      });
+    }).catch(function () { return null; });
+  }
 
   var toastTimer = null;
   function toast(msg) {
@@ -805,6 +845,10 @@ window.__bootCraft = function () {
   var patTextLastSig = '';
   var patTextTimer = null;
   var textRenderSeq = 0;
+  var patUserImageDataUrl = '';
+  var patSourceUid = '';
+  var pendingEditSnapshot = null;
+  var editSnapshotTimer = null;
   var patSrc = null;
   var patMaskCache = null;
   var patCartoonResult = null;
@@ -819,6 +863,11 @@ window.__bootCraft = function () {
   var patPreviewGeom = null;
   var patternActive = false;
   var patternVoxelGroup = null;
+  var patWorker = null;
+  var patWorkerBusy = false;
+  var patWorkerPending = null;
+  var patWorkerReq = 0;
+  var lastWorkerSourceKey = '';
   var patGenTimer = null;
   var patCropDrag = null;
   var patCropView = null;
@@ -1663,40 +1712,105 @@ window.__bootCraft = function () {
     ctx.restore();
   }
 
+  var customFonts = {};
+  var customFontSeq = 0;
+  function getFontStack(key) {
+    if (!key) return TEXT_FONTS.round;
+    if (String(key).indexOf('cf:') === 0) {
+      var fam = customFonts[key];
+      if (fam) return '"' + fam + '", ' + TEXT_FONTS.round;
+      return TEXT_FONTS.round;
+    }
+    return TEXT_FONTS[key] || TEXT_FONTS.round;
+  }
+
   function measureTextLayout(ctx, cfg, F) {
     var content = String(cfg.content === undefined ? '' : cfg.content).replace(/\r/g, '');
     if (!content.trim()) content = '拼豆';
     var lines = content.split('\n');
-    var fontStr = (cfg.weight || 900) + ' ' + F + 'px ' + (TEXT_FONTS[cfg.font] || TEXT_FONTS.round);
+    var fontStr = (cfg.weight || 900) + ' ' + F + 'px ' + getFontStack(cfg.font);
     ctx.font = fontStr;
     var spacing = Number(cfg.spacing === undefined ? 8 : cfg.spacing) / 100;
     var gap = F * spacing * 0.42;
     var glyphs = [];
     var width = 0, height = 0;
     if (cfg.direction !== 'vertical') {
-      var lineH = F * (Number(cfg.lineHeight) || 1.15);
-      var widths = [];
-      lines.forEach(function (line) {
-        var chars = Array.from(line);
-        var w = 0;
-        chars.forEach(function (ch, idx) {
-          var cw = ctx.measureText(ch).width || F * 0.6;
-          w += cw + (idx < chars.length - 1 ? gap : 0);
+      var curve = Number(cfg.curve) || 0;
+      if (!curve) {
+        var lineH = F * (Number(cfg.lineHeight) || 1.15);
+        var widths = [];
+        lines.forEach(function (line) {
+          var chars = Array.from(line);
+          var w = 0;
+          chars.forEach(function (ch, idx) {
+            var cw = ctx.measureText(ch).width || F * 0.6;
+            w += cw + (idx < chars.length - 1 ? gap : 0);
+          });
+          widths.push(w);
+          width = Math.max(width, w);
         });
-        widths.push(w);
-        width = Math.max(width, w);
-      });
-      height = lines.length * lineH;
-      lines.forEach(function (line, li) {
-        var chars = Array.from(line);
-        var x = (width - widths[li]) / 2;
-        var y = li * lineH + lineH / 2;
-        chars.forEach(function (ch) {
-          var cw = ctx.measureText(ch).width || F * 0.6;
-          glyphs.push({ ch: ch, x: x + cw / 2, y: y, w: cw });
-          x += cw + gap;
+        height = lines.length * lineH;
+        lines.forEach(function (line, li) {
+          var chars = Array.from(line);
+          var x = (width - widths[li]) / 2;
+          var y = li * lineH + lineH / 2;
+          chars.forEach(function (ch) {
+            var cw = ctx.measureText(ch).width || F * 0.6;
+            glyphs.push({ ch: ch, x: x + cw / 2, y: y, w: cw, rot: 0 });
+            x += cw + gap;
+          });
         });
-      });
+      } else {
+        var spanAbs = Math.abs(curve) / 100 * Math.PI * 1.6;
+        var sgn = curve >= 0 ? 1 : -1;
+        var lineLayouts = [];
+        lines.forEach(function (line) {
+          var chars = Array.from(line);
+          var items = [];
+          var W0 = 0;
+          chars.forEach(function (ch, idx) {
+            var cw = ctx.measureText(ch).width || F * 0.6;
+            items.push({ ch: ch, w: cw, x: W0 + cw / 2 });
+            W0 += cw + (idx < chars.length - 1 ? gap : 0);
+          });
+          if (!items.length) { lineLayouts.push({ glyphs: [], width: 0, height: F * 0.5 }); return; }
+          if (W0 < 2) { lineLayouts.push({ glyphs: [], width: F * 0.5, height: F }); return; }
+          var R = W0 / Math.max(0.08, spanAbs);
+          var gs = [];
+          items.forEach(function (it) {
+            var theta = (it.x - W0 / 2) / R;
+            var x = R * Math.sin(theta);
+            var y = sgn * (R - R * Math.cos(theta));
+            gs.push({ ch: it.ch, x: x, y: y, w: it.w, rot: sgn * theta });
+          });
+          var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          gs.forEach(function (g) {
+            var hw = g.w / 2, hh = F * 0.62;
+            var c = Math.abs(Math.cos(g.rot || 0)), s2 = Math.abs(Math.sin(g.rot || 0));
+            var ex = hw * c + hh * s2, ey = hw * s2 + hh * c;
+            if (g.x - ex < minX) minX = g.x - ex;
+            if (g.x + ex > maxX) maxX = g.x + ex;
+            if (g.y - ey < minY) minY = g.y - ey;
+            if (g.y + ey > maxY) maxY = g.y + ey;
+          });
+          gs.forEach(function (g) { g.x -= minX; g.y -= minY; });
+          lineLayouts.push({ glyphs: gs, width: maxX - minX, height: maxY - minY });
+        });
+        var maxW = Math.max.apply(null, lineLayouts.map(function (l) { return l.width; }).concat([1]));
+        var gapLine = F * 0.12;
+        var totalH = 0;
+        lineLayouts.forEach(function (l) { totalH += l.height; });
+        totalH += Math.max(0, lineLayouts.length - 1) * gapLine;
+        var yCur = 0;
+        lineLayouts.forEach(function (l) {
+          var xOff = (maxW - l.width) / 2;
+          l.glyphs.forEach(function (g) {
+            glyphs.push({ ch: g.ch, x: g.x + xOff, y: g.y + yCur, w: g.w, rot: g.rot });
+          });
+          yCur += l.height + gapLine;
+        });
+        width = maxW; height = totalH;
+      }
     } else {
       var cols = lines;
       var colGap = gap + F * 0.25;
@@ -1713,7 +1827,7 @@ window.__bootCraft = function () {
         var x = ci * (colW + colGap) + colW / 2;
         var y = (maxH - colHeights[ci]) / 2 + F * 0.49;
         chars.forEach(function (ch) {
-          glyphs.push({ ch: ch, x: x, y: y, w: colW * 0.92 });
+          glyphs.push({ ch: ch, x: x, y: y, w: colW * 0.92, rot: 0 });
           y += F * 0.98 + gap;
         });
       });
@@ -1751,8 +1865,17 @@ window.__bootCraft = function () {
       if (fillStyle) ctx.fillStyle = fillStyle;
       glyphs.forEach(function (g) {
         var x = pad + g.x + offsetX, y = pad + g.y + offsetY;
-        if (mode === 'both' || mode === 'stroke') ctx.strokeText(g.ch, x, y);
-        if (mode === 'both' || mode === 'fill') ctx.fillText(g.ch, x, y);
+        if (g.rot) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(g.rot);
+          if (mode === 'both' || mode === 'stroke') ctx.strokeText(g.ch, 0, 0);
+          if (mode === 'both' || mode === 'fill') ctx.fillText(g.ch, 0, 0);
+          ctx.restore();
+        } else {
+          if (mode === 'both' || mode === 'stroke') ctx.strokeText(g.ch, x, y);
+          if (mode === 'both' || mode === 'fill') ctx.fillText(g.ch, x, y);
+        }
       });
       ctx.restore();
     }
@@ -1779,19 +1902,23 @@ window.__bootCraft = function () {
       drawPass(0, 0, 'stroke', c1, c3, F * 0.26);
       glyphs.forEach(function (g) {
         var x = pad + g.x, y = pad + g.y;
-        var rg = ctx.createRadialGradient(x - F * 0.22, y - F * 0.26, F * 0.04, x, y, F * 0.72);
+        ctx.save();
+        ctx.translate(x, y);
+        if (g.rot) ctx.rotate(g.rot);
+        var rg = ctx.createRadialGradient(-F * 0.22, -F * 0.26, F * 0.04, 0, 0, F * 0.72);
         rg.addColorStop(0, '#ffffff');
         rg.addColorStop(0.18, mixHexColor(c1, '#ffffff', 0.55));
         rg.addColorStop(0.48, c1);
         rg.addColorStop(1, mixHexColor(c1, '#000000', 0.18));
         ctx.fillStyle = rg;
-        ctx.fillText(g.ch, x, y);
+        ctx.fillText(g.ch, 0, 0);
         ctx.save();
         ctx.globalAlpha = 0.65;
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.ellipse(x - g.w * 0.22, y - F * 0.26, F * 0.10, F * 0.055, -0.5, 0, Math.PI * 2);
+        ctx.ellipse(-g.w * 0.22, -F * 0.26, F * 0.10, F * 0.055, -0.5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
         ctx.restore();
       });
     } else if (effect === 'neon') {
@@ -1868,6 +1995,7 @@ window.__bootCraft = function () {
       canvas.__key = 'textcanvas:' + textRenderSeq;
       patTextCanvas = canvas;
       patImage = canvas;
+      patSourceUid = 'text';
       patMaskCache = null;
       state.pattern.zoom = 1;
       state.pattern.cx = 0.5;
@@ -1877,10 +2005,11 @@ window.__bootCraft = function () {
       autoCandEntries = [];
       var candBox0 = document.getElementById('patCandBox');
       if (candBox0) candBox0.innerHTML = '';
-      var sig = [cfg.content, cfg.font, cfg.weight, cfg.direction, cfg.spacing, cfg.lineHeight].join('|');
+      var sig = [cfg.content, cfg.font, cfg.weight, cfg.direction, cfg.spacing, cfg.lineHeight, cfg.curve].join('|');
       if (patTextLastSig !== sig) {
         patTextLastSig = sig;
         state.pattern.gridW = suggestTextGridWidth(cfg);
+        state.pattern.textGridManual = false;
       }
       syncPatternUI();
       updateGridRecommendation();
@@ -2140,6 +2269,39 @@ window.__bootCraft = function () {
       buildPatternVoxel();
       applyToolVisibility();
     }
+  }
+
+  function currentPatternSig() {
+    return JSON.stringify(state.pattern) + '|src:' + patSourceUid;
+  }
+
+  function scheduleSaveEditSnapshot() {
+    if (!patResult) return;
+    if (editSnapshotTimer) clearTimeout(editSnapshotTimer);
+    editSnapshotTimer = setTimeout(function () {
+      if (!patResult) return;
+      try {
+        idbSet('editSnapshot', {
+          sig: currentPatternSig(),
+          W: patResult.W, H: patResult.H,
+          cells: patResult.cells.slice(),
+          paletteKey: patResult.palette.map(function (c) { return c.code + c.hex; }).join(',')
+        });
+      } catch (e) {}
+    }, 350);
+  }
+
+  function maybeApplyRestoredEdits(result) {
+    if (!pendingEditSnapshot || !result) return false;
+    var snap = pendingEditSnapshot;
+    if (!snap.cells || snap.W !== result.W || snap.H !== result.H) return false;
+    if (snap.cells.length !== result.cells.length) return false;
+    if (snap.sig !== currentPatternSig()) return false;
+    var pk = result.palette.map(function (c) { return c.code + c.hex; }).join(',');
+    if (snap.paletteKey && snap.paletteKey !== pk) return false;
+    result.cells = (snap.cells instanceof Int16Array) ? snap.cells.slice() : Int16Array.from(snap.cells);
+    pendingEditSnapshot = null;
+    return true;
   }
 
   function pushEditSnapshot() {
@@ -2675,10 +2837,17 @@ window.__bootCraft = function () {
       };
       if (mutate) {
         patResult = result;
-        renderPatternPreview();
-        renderPatLegend();
-        updatePatStats();
-        resetPatEditAfterResult();
+        var restoredEdits = maybeApplyRestoredEdits(result);
+        if (restoredEdits) {
+          resetPatEditAfterResult();
+          refreshPatternAfterEdit();
+          toast('已恢复上次手动修改的图纸');
+        } else {
+          renderPatternPreview();
+          renderPatLegend();
+          updatePatStats();
+          resetPatEditAfterResult();
+        }
         if (patternActive) {
           buildPatternVoxel();
           applyToolVisibility();
@@ -2698,6 +2867,9 @@ window.__bootCraft = function () {
       drawPatPreviewPlaceholder();
       renderPatLegend();
       updatePatStats();
+      return;
+    }
+    if (patWorker && requestPatternCompute(state.pattern)) {
       return;
     }
     computePatternFor(state.pattern, true);
@@ -3346,19 +3518,22 @@ window.__bootCraft = function () {
     setV('patTextDir', tx.direction);
     setV('patTextSpacing', tx.spacing); setT('patTextSpacingVal', String(Math.round(tx.spacing)));
     setV('patTextLineHeight', tx.lineHeight); setT('patTextLineHeightVal', Number(tx.lineHeight).toFixed(2));
+    setV('patTextCurve', tx.curve === undefined ? 0 : tx.curve); setT('patTextCurveVal', String(Math.round(tx.curve === undefined ? 0 : tx.curve)));
     setV('patTextColor1', tx.color1); setV('patTextColor2', tx.color2); setV('patTextColor3', tx.color3);
     var td = document.getElementById('patTextDeco'); if (td) td.checked = !!tx.deco;
     try { if (patSrc) updateGridRecommendation(); } catch (e) {}
     updatePatVisibility();
   }
 
-  function applyPatternPipelineImage(img, showToast) {
+  function applyPatternPipelineImage(img, showToast, keepView) {
     try {
       patImage = img;
       patMaskCache = null;
-      state.pattern.zoom = 1;
-      state.pattern.cx = 0.5;
-      state.pattern.cy = 0.5;
+      if (!keepView) {
+        state.pattern.zoom = 1;
+        state.pattern.cx = 0.5;
+        state.pattern.cy = 0.5;
+      }
       disposePatternVoxel();
       patSrc = buildPatSource(img);
       autoCandEntries = [];
@@ -3378,10 +3553,202 @@ window.__bootCraft = function () {
     }
   }
 
-  function setPatImage(img) {
+  // ============================================================
+  // Web Worker：大图图纸计算后台线程（失败自动回退主线程）
+  // ============================================================
+  function patternWorkerEntry() {
+    function buildSrcFromRaw(raw) {
+      var w = raw.w, h = raw.h, n = w * h;
+      var r = new Float32Array(raw.r), g = new Float32Array(raw.g), b = new Float32Array(raw.b), a = new Float32Array(raw.a);
+      var W = w + 1, len = W * (h + 1);
+      var iR = new Float64Array(len), iG = new Float64Array(len), iB = new Float64Array(len), iA = new Float64Array(len);
+      for (var y = 0; y < h; y++) {
+        var rowR = 0, rowG = 0, rowB = 0, rowA = 0;
+        for (var x = 0; x < w; x++) {
+          var idx = y * w + x;
+          rowR += r[idx]; rowG += g[idx]; rowB += b[idx]; rowA += a[idx];
+          var up = y * W + (x + 1), cur = (y + 1) * W + (x + 1);
+          iR[cur] = iR[up] + rowR; iG[cur] = iG[up] + rowG; iB[cur] = iB[up] + rowB; iA[cur] = iA[up] + rowA;
+        }
+      }
+      return { w: w, h: h, r: r, g: g, b: b, a: a, intR: iR, intG: iG, intB: iB, intA: iA };
+    }
+    self.onmessage = function (ev) {
+      var d = ev.data || {};
+      try {
+        if (d.type === 'compute') {
+          if (d.raw) patSrc = buildSrcFromRaw(d.raw);
+          if (!patSrc) { self.postMessage({ type: 'result', id: d.id, error: 'no source', result: null }); return; }
+          patImage = { width: d.origW, height: d.origH };
+          state.pattern = d.params;
+          patMaskCached = d.mask ? { w: d.mask.w, h: d.mask.h, data: d.mask.data, intMask: d.mask.intMask } : null;
+          var res = computePatternFor(d.params, false);
+          if (res) { try { delete res._target; } catch (e) {} }
+          self.postMessage({ type: 'result', id: d.id, result: res || null, error: null });
+        }
+      } catch (err) {
+        self.postMessage({ type: 'result', id: d && d.id, error: String(err && err.stack || err), result: null });
+      }
+    };
+  }
+
+  function buildPatternWorkerScript() {
+    var fns = [srgbToLinear, hexToRgb, rgbHex6, rgbByteToLab, labByteToRgb, ciede2000,
+      defsToPalette, parseCustomPalette, labKMeans, autoPaletteFromCells, selectPaletteSubset,
+      integralRect, ensureSrcGrad, patCropAspectValue, getPatCropRect, getPatternBasePalette, computePatternFor];
+    var lines = [
+      'var BEAD24_DEFS=' + JSON.stringify(BEAD24_DEFS) + ';',
+      'var BEAD36_DEFS=' + JSON.stringify(BEAD36_DEFS) + ';',
+      'var BEAD48_DEFS=' + JSON.stringify(BEAD48_DEFS) + ';',
+      'var BEAD72_DEFS=' + JSON.stringify(BEAD72_DEFS) + ';',
+      'var DMC_DEFS=' + JSON.stringify(DMC_DEFS) + ';',
+      'var PERLER_DEFS=' + JSON.stringify(PERLER_DEFS) + ';',
+      'var HAMA_DEFS=' + JSON.stringify(HAMA_DEFS) + ';',
+      'var ARTKAL_DEFS=' + JSON.stringify(ARTKAL_DEFS) + ';',
+      'var MARD_DEFS=' + JSON.stringify(MARD_DEFS) + ';',
+      'var SYMBOLS=' + JSON.stringify(SYMBOLS) + ';',
+      'var state={pattern:{}}; var patSrc=null; var patImage=null; var patMaskCached=null; var _lastPatError=null; var patResult=null; var patternsymbols;',
+      'function getPatternMask(){ return patMaskCached; }',
+      'function getCartoonResult(){ return null; }',
+      'function toast(){} function drawPatPreviewPlaceholder(){} function renderPatLegend(){} function updatePatStats(){} function renderPatternPreview(){} function buildPatternVoxel(){} function applyToolVisibility(){}'
+    ];
+    fns.forEach(function (fn) { lines.push('var ' + fn.name + ' = ' + fn.toString() + ';'); });
+    lines.push('(' + patternWorkerEntry.toString() + ')();');
+    return lines.join('\n');
+  }
+
+  function initPatternWorker() {
+    try {
+      if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || !window.URL || !URL.createObjectURL) return;
+      var src = buildPatternWorkerScript();
+      var url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
+      patWorker = new Worker(url);
+      patWorker.onmessage = function (ev) { onPatternWorkerMessage(ev); };
+      patWorker.onerror = function (ev) {
+        if (window.console) console.warn('pattern worker error', ev && ev.message);
+        patWorker = null;
+        patWorkerBusy = false;
+        patWorkerPending = null;
+        lastWorkerSourceKey = '';
+        if (patImage && patSrc) {
+          try { computePatternFor(state.pattern, true); updateGridRecommendation(); } catch (e) {}
+        }
+      };
+      try { document.body.setAttribute('data-engine', 'worker'); } catch (e) {}
+    } catch (e) {
+      patWorker = null;
+    }
+  }
+
+  function applyComputedResultFromWorker(result) {
+    if (!result) return;
+    patResult = result;
+    var restoredEdits = maybeApplyRestoredEdits(result);
+    if (restoredEdits) {
+      resetPatEditAfterResult();
+      refreshPatternAfterEdit();
+      toast('已恢复上次手动修改的图纸');
+    } else {
+      renderPatternPreview();
+      renderPatLegend();
+      updatePatStats();
+      resetPatEditAfterResult();
+    }
+    if (patternActive) {
+      buildPatternVoxel();
+      applyToolVisibility();
+    }
+    updateGridRecommendation();
+  }
+
+  function onPatternWorkerMessage(ev) {
+    var d = ev.data || {};
+    if (d.type !== 'result') return;
+    patWorkerBusy = false;
+    var statsEl = document.getElementById('patStats');
+    if (patWorkerPending) {
+      var pp = patWorkerPending;
+      patWorkerPending = null;
+      if (!requestPatternCompute(pp)) {
+        if (statsEl) statsEl.classList.remove('calculating');
+        if (patImage && patSrc) computePatternFor(state.pattern, true);
+      }
+      return;
+    }
+    if (statsEl) statsEl.classList.remove('calculating');
+    if (d.error) {
+      if (window.console) console.warn('pattern worker failed, fallback main thread:', d.error);
+      patWorker = null;
+      lastWorkerSourceKey = '';
+      if (patImage && patSrc) {
+        computePatternFor(state.pattern, true);
+        updateGridRecommendation();
+      }
+      return;
+    }
+    if (d.result) applyComputedResultFromWorker(d.result);
+  }
+
+  function requestPatternCompute(p) {
+    if (!patWorker || !patSrc || !patImage) return false;
+    if (patWorkerBusy) {
+      patWorkerPending = JSON.parse(JSON.stringify(p));
+      var stEl = document.getElementById('patStats');
+      if (stEl) stEl.classList.add('calculating');
+      return true;
+    }
+    var cartoon = getCartoonResult(p);
+    var activeSrc = cartoon ? cartoon.src : patSrc;
+    if (!activeSrc) return false;
+    var imgKey = String(patImage.src || patImage.__key || '');
+    var srcKey = cartoon ? ('cartoon:' + imgKey + ':' + patCartoonKey(p)) : ('base:' + imgKey);
+    var msg = {
+      type: 'compute',
+      id: ++patWorkerReq,
+      params: JSON.parse(JSON.stringify(p)),
+      origW: patImage.width,
+      origH: patImage.height
+    };
+    var transfers = [];
+    if (srcKey !== lastWorkerSourceKey) {
+      var raw = {
+        w: activeSrc.w, h: activeSrc.h,
+        r: activeSrc.r.slice(), g: activeSrc.g.slice(), b: activeSrc.b.slice(), a: activeSrc.a.slice()
+      };
+      msg.raw = raw;
+      transfers = [raw.r.buffer, raw.g.buffer, raw.b.buffer, raw.a.buffer];
+      lastWorkerSourceKey = srcKey;
+    }
+    if (p.bgMode === 'cutout') {
+      var mask = getPatternMask();
+      if (mask) {
+        msg.mask = { w: mask.w, h: mask.h, data: mask.data.slice(), intMask: mask.intMask.slice() };
+      }
+    }
+    patWorkerBusy = true;
+    var stEl = document.getElementById('patStats');
+    if (stEl) stEl.classList.add('calculating');
+    try {
+      patWorker.postMessage(msg, transfers);
+    } catch (e) {
+      patWorkerBusy = false;
+      if (stEl) stEl.classList.remove('calculating');
+      patWorker = null;
+      lastWorkerSourceKey = '';
+      return false;
+    }
+    return true;
+  }
+
+  function setPatImage(img, dataUrl, silent, keepView) {
     patUserImage = img;
+    if (dataUrl) {
+      patUserImageDataUrl = dataUrl;
+      patSourceUid = 'img:' + dataUrl.length + ':' + dataUrl.slice(0, 40) + ':' + dataUrl.slice(-40);
+      try { idbSet('userImage', dataUrl); } catch (e) {}
+    }
     state.pattern.sourceType = 'image';
-    applyPatternPipelineImage(img, true);
+    applyPatternPipelineImage(img, !silent, !!keepView);
   }
 
   function setSourceMode(mode) {
@@ -3898,10 +4265,11 @@ window.__bootCraft = function () {
       if (!f) return;
       var reader = new FileReader();
       reader.onload = function () {
+        var dataUrl = reader.result;
         var img = new Image();
-        img.onload = function () { setPatImage(img); };
+        img.onload = function () { setPatImage(img, dataUrl); };
         img.onerror = function () { toast('图片加载失败'); };
-        img.src = reader.result;
+        img.src = dataUrl;
       };
       reader.readAsDataURL(f);
       e.target.value = '';
@@ -3968,6 +4336,7 @@ window.__bootCraft = function () {
         var v = parseFloat(el.value);
         if (isNaN(v)) return;
         state.pattern[key] = parse ? parse(v) : v;
+        if (key === 'gridW') state.pattern.textGridManual = true;
         if (out) out.textContent = digits === 0 ? String(Math.round(state.pattern[key])) : Number(state.pattern[key]).toFixed(digits);
       }
       el.addEventListener('input', function () {
@@ -4050,6 +4419,7 @@ window.__bootCraft = function () {
     // 尺寸预设
     function setGridWidth(w, aspect) {
       state.pattern.gridW = w;
+      state.pattern.textGridManual = true;
       if (aspect) state.pattern.cropAspect = aspect;
       syncPatternUI();
       drawPatCrop();
@@ -4197,6 +4567,32 @@ window.__bootCraft = function () {
     drawPatPreviewPlaceholder();
   })();
 
+  function loadCustomFont(dataUrl, fileName, silent) {
+    return fetch(dataUrl).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+      var family = 'QACustomFont' + (++customFontSeq) + '_' + Date.now();
+      var ff = new FontFace(family, buf);
+      return ff.load().then(function (loaded) {
+        if (document.fonts && document.fonts.add) document.fonts.add(loaded);
+        customFonts['cf:' + family] = family;
+        var sel = document.getElementById('patTextFont');
+        if (sel) {
+          var option = document.createElement('option');
+          option.value = 'cf:' + family;
+          option.textContent = '自定义：' + (fileName || '字体文件');
+          sel.appendChild(option);
+        }
+        if (!silent) {
+          state.pattern.text.font = 'cf:' + family;
+          syncPatternUI();
+          toast('已加载自定义字体：' + (fileName || '字体'));
+        }
+        try { idbSet('customFont', { name: fileName || '', dataUrl: dataUrl }); } catch (e) {}
+        if (!silent && state.pattern.sourceType === 'text') renderTextSource();
+        return family;
+      });
+    });
+  }
+
   // ---------- 艺术字 UI 绑定 ----------
   (function bindTextUI() {
     var contentEl = document.getElementById('patTextContent');
@@ -4263,6 +4659,7 @@ window.__bootCraft = function () {
     }
     bindTextRange('patTextSpacing', 'patTextSpacingVal', 'spacing', 0);
     bindTextRange('patTextLineHeight', 'patTextLineHeightVal', 'lineHeight', 2);
+    bindTextRange('patTextCurve', 'patTextCurveVal', 'curve', 0);
     ['patTextColor1', 'patTextColor2', 'patTextColor3'].forEach(function (id, idx) {
       var el = document.getElementById(id);
       if (!el) return;
@@ -4287,6 +4684,27 @@ window.__bootCraft = function () {
       saveState();
       commitHistory();
     });
+    var fontBtn = document.getElementById('patTextFontBtn');
+    var fontFile = document.getElementById('patTextFontFile');
+    if (fontBtn && fontFile) {
+      fontBtn.addEventListener('click', function () { fontFile.click(); });
+      fontFile.addEventListener('change', function (e) {
+        var f = e.target && e.target.files && e.target.files[0];
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          loadCustomFont(reader.result, f.name, false).then(function () {
+            renderTextSource();
+            saveState();
+            commitHistory();
+          }).catch(function (err) {
+            toast('自定义字体加载失败：' + (err && err.message ? err.message : err));
+          });
+        };
+        reader.readAsDataURL(f);
+        e.target.value = '';
+      });
+    }
     var srcImg = document.getElementById('patSrcImg');
     if (srcImg) srcImg.addEventListener('click', function () { switchTool('pattern'); });
     var srcTxt = document.getElementById('patSrcText');
@@ -4989,7 +5407,13 @@ window.__bootCraft = function () {
         setSourceMode(wantMode);
       } else {
         syncPatternUI();
-        if (patResult && !patternVoxelGroup) buildPatternVoxel();
+        if (wantMode === 'text' && !patImage) {
+          renderTextSource();
+        } else if (wantMode === 'image' && !patImage && patUserImage) {
+          applyPatternPipelineImage(patUserImage, false, true);
+        } else if (patResult && !patternVoxelGroup) {
+          buildPatternVoxel();
+        }
       }
       applyToolVisibility();
     } else {
@@ -5105,9 +5529,111 @@ window.__bootCraft = function () {
     drawOrnPreview();
   })();
 
+  function loadPatternImageFromFile(file) {
+    if (!file || (file.type && file.type.indexOf('image/') !== 0)) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var dataUrl = reader.result;
+      var img = new Image();
+      img.onload = function () {
+        state.pattern.sourceType = 'image';
+        setPatImage(img, dataUrl);
+        if (currentTool !== 'pattern') switchTool('pattern');
+        else applyToolVisibility();
+      };
+      img.onerror = function () { toast('图片加载失败'); };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  (function bindPasteDrop() {
+    try {
+      document.addEventListener('paste', function (e) {
+        var items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          if (it.type && it.type.indexOf('image/') === 0) {
+            var file = it.getAsFile();
+            if (file) {
+              e.preventDefault();
+              loadPatternImageFromFile(file);
+              return;
+            }
+          }
+        }
+      });
+      window.addEventListener('dragover', function (e) {
+        if (e.dataTransfer && e.dataTransfer.types && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0) {
+          e.preventDefault();
+        }
+      });
+      window.addEventListener('drop', function (e) {
+        var files = e.dataTransfer && e.dataTransfer.files;
+        if (!files || !files.length) return;
+        for (var i = 0; i < files.length; i++) {
+          if (files[i].type && files[i].type.indexOf('image/') === 0) {
+            e.preventDefault();
+            loadPatternImageFromFile(files[i]);
+            return;
+          }
+        }
+      });
+    } catch (e) {}
+  })();
+
+  function restoreWorkspace() {
+    if (typeof indexedDB === 'undefined') return;
+    idbGet('editSnapshot').then(function (snap) {
+      if (snap && snap.cells) {
+        pendingEditSnapshot = snap;
+        if (patResult && maybeApplyRestoredEdits(patResult)) {
+          refreshPatternAfterEdit();
+          toast('已恢复上次手动修改的图纸');
+        }
+      }
+    });
+    idbGet('userImage').then(function (dataUrl) {
+      if (!dataUrl) return;
+      var img = new Image();
+      img.onload = function () {
+        patUserImage = img;
+        patUserImageDataUrl = dataUrl;
+        patSourceUid = 'img:' + dataUrl.length + ':' + dataUrl.slice(0, 40) + ':' + dataUrl.slice(-40);
+        if (state.pattern.sourceType === 'image') {
+          applyPatternPipelineImage(img, false, true);
+        }
+      };
+      img.src = dataUrl;
+    });
+    idbGet('customFont').then(function (font) {
+      if (!font || !font.dataUrl) return;
+      loadCustomFont(font.dataUrl, font.name, true).then(function (family) {
+        if (state.pattern.text && String(state.pattern.text.font || '').indexOf('cf:') === 0) {
+          state.pattern.text.font = 'cf:' + family;
+          syncPatternUI();
+          if (state.pattern.sourceType === 'text' && (currentTool === 'text' || patTextCanvas)) {
+            renderTextSource();
+          }
+        }
+      }).catch(function () {});
+    });
+  }
+
+  try {
+    if (state.pattern.text && state.pattern.textGridManual === true) {
+      var tx0 = state.pattern.text;
+      patTextLastSig = [tx0.content, tx0.font, tx0.weight, tx0.direction, tx0.spacing, tx0.lineHeight, tx0.curve].join('|');
+    } else {
+      patTextLastSig = '';
+    }
+  } catch (e) {}
   syncPatternUI();
   buildDemo();
+  initPatternWorker();
   switchTool('home');
+  restoreWorkspace();
   layoutMobileStage();
   updateCamera();
   window.addEventListener('resize', layoutMobileStage);
