@@ -303,6 +303,7 @@
         <div class="row"><label class="lbl">对比度</label><input type="range" id="patContrast" min="-100" max="100" step="1"><span class="val" id="patContrastVal">0</span></div>
         <div class="row"><label class="lbl">饱和度</label><input type="range" id="patSat" min="-100" max="100" step="1"><span class="val" id="patSatVal">0</span></div>
         <div class="row"><label class="lbl">Gamma</label><input type="range" id="patGamma" min="0.5" max="2" step="0.05"><span class="val" id="patGammaVal">1.00</span></div>
+        <div class="btns"><button class="btn small ghost" id="patAutoToneBtn">✨ 自动调色（提亮 / 校正暗图）</button></div>
         <div class="row"><label class="lbl">抖动</label>
           <select id="patDither">
             <option value="none">无（干净色块）</option>
@@ -2497,6 +2498,92 @@ window.__bootCraft = function () {
     };
   }
 
+  function autoToneAdjust() {
+    if (!patImage || !patSrc) { toast('请先选择图片'); return; }
+    try {
+      var src = patSrc;
+      var cartoon = getCartoonResult(state.pattern);
+      if (cartoon) src = cartoon.src;
+      var w = src.w, h = src.h, n = w * h;
+      var step = Math.max(1, Math.floor(n / 6000));
+      var lumas = [], sats = [];
+      var sr = 0, sg = 0, sb = 0, cnt = 0;
+      for (var i = 0; i < n; i += step) {
+        if (src.a[i] < 180) continue;
+        var r = src.r[i], g = src.g[i], b = src.b[i];
+        var l = 0.299 * r + 0.587 * g + 0.114 * b;
+        lumas.push(l);
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        sats.push(mx > 1 ? (mx - mn) / mx : 0);
+        sr += r; sg += g; sb += b; cnt++;
+      }
+      if (!lumas.length) {
+        // 透明图：回退到全部像素统计（合成白底）
+        for (var j = 0; j < n; j += step) {
+          var rr = src.r[j], gg = src.g[j], bb = src.b[j];
+          lumas.push(0.299 * rr + 0.587 * gg + 0.114 * bb);
+          var m2 = Math.max(rr, gg, bb), n2 = Math.min(rr, gg, bb);
+          sats.push(m2 > 1 ? (m2 - n2) / m2 : 0);
+        }
+        if (!lumas.length) { toast('无法获取图片颜色'); return; }
+      }
+      var sortedL = Float32Array.from(lumas).sort();
+      function pct(arr, q) { return arr[Math.min(arr.length - 1, Math.floor(q * (arr.length - 1)))]; }
+      var p5 = pct(sortedL, 0.05), p50 = pct(sortedL, 0.5), p95 = pct(sortedL, 0.95);
+      var meanL = 0;
+      for (var li = 0; li < lumas.length; li++) meanL += lumas[li];
+      meanL /= lumas.length;
+      // Gamma：把中位亮度拉到约 172–175
+      var gamma = 1;
+      if (p50 < 178) {
+        gamma = Math.log(Math.max(8, p50) / 255) / Math.log(182 / 255);
+        gamma = Math.max(0.9, Math.min(1.85, gamma));
+      } else if (p50 > 210) {
+        gamma = Math.max(0.85, Math.min(1, Math.log(p50 / 255) / Math.log(208 / 255)));
+      }
+      gamma = Math.round(gamma * 20) / 20; // 对齐 0.05 步长
+      // 应用 gamma 后模拟平均值与对比度
+      var post = [];
+      var sumPost = 0;
+      for (var pi = 0; pi < lumas.length; pi++) {
+        var v = 255 * Math.pow(Math.max(0, Math.min(255, lumas[pi])) / 255, 1 / gamma);
+        post.push(v); sumPost += v;
+      }
+      var meanPost = sumPost / post.length;
+      // 亮度偏移（滑块 100 = +80）
+      var brightRaw = Math.max(-30, Math.min(50, 160 - meanPost));
+      var brightness = Math.round(brightRaw / 80 * 100);
+      if (p50 < 178 && brightness < 0) brightness = 0;
+      // 对比度：按 P5–P95 跨度目标 ~182
+      var sortedP = Float32Array.from(post).sort();
+      var sp = pct(sortedP, 0.95) - pct(sortedP, 0.05);
+      var factor = sp > 1 ? Math.max(0.85, Math.min(1.5, 182 / sp)) : 1;
+      var contrast = factor >= 1 ? Math.round((factor - 1) / 1.5 * 100) : Math.round((factor - 1) / 0.9 * 100);
+      // 饱和度：平均饱和度偏低时适度补色
+      var avgSat = 0;
+      for (var si = 0; si < sats.length; si++) avgSat += sats[si];
+      avgSat /= Math.max(1, sats.length);
+      var saturation = 0;
+      if (avgSat < 0.36) saturation = Math.min(40, Math.round((0.36 - avgSat) / 0.36 * 100 * 0.8));
+      state.pattern.brightness = Math.max(-100, Math.min(100, brightness));
+      state.pattern.contrast = Math.max(-100, Math.min(100, contrast));
+      state.pattern.saturation = Math.max(-100, Math.min(100, saturation));
+      state.pattern.gamma = Math.max(0.5, Math.min(2, gamma));
+      syncPatternUI();
+      drawPatCrop();
+      generatePattern();
+      saveState();
+      commitHistory();
+      toast('自动调色：亮度 ' + (state.pattern.brightness >= 0 ? '+' : '') + state.pattern.brightness +
+        ' 对比度 ' + (state.pattern.contrast >= 0 ? '+' : '') + state.pattern.contrast +
+        ' 饱和度 ' + (state.pattern.saturation >= 0 ? '+' : '') + state.pattern.saturation +
+        ' Gamma ' + state.pattern.gamma.toFixed(2) +
+        '（原图均值 ' + meanL.toFixed(0) + '，中位 ' + p50.toFixed(0) + '）');
+    } catch (e) {
+      toast('自动调色失败：' + (e && e.message ? e.message : e));
+    }
+  }
+
   function autoOptimizePattern() {
     if (!patImage || !patSrc) { toast('请先选择一张图片'); return; }
     var base = JSON.parse(JSON.stringify(state.pattern));
@@ -2862,6 +2949,8 @@ window.__bootCraft = function () {
     if (csvBtn) csvBtn.addEventListener('click', exportPatternCSV);
     var autoBtn = document.getElementById('patAutoOptBtn');
     if (autoBtn) autoBtn.addEventListener('click', autoOptimizePattern);
+    var toneBtn = document.getElementById('patAutoToneBtn');
+    if (toneBtn) toneBtn.addEventListener('click', autoToneAdjust);
 
     drawPatCrop();
     drawPatPreviewPlaceholder();
