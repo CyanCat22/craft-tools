@@ -534,7 +534,7 @@ window.__bootCraft = function () {
     autoMode: 'fidelity', mirror: false, board: '0', boardCustom: 100,
     sourceType: 'image',
     text: {
-      content: '小佩', font: 'round', weight: '900', effect: 'outline', direction: 'horizontal',
+      content: '拼豆', font: 'round', weight: '900', effect: 'outline', direction: 'horizontal',
       spacing: 8, lineHeight: 1.15, color1: '#ff6b6b', color2: '#ffd93d', color3: '#3a2a1f', deco: true
     }
   };
@@ -548,6 +548,7 @@ window.__bootCraft = function () {
         Object.keys(DEFAULT_PAT).forEach(function (k) { if (parsedPat[k] !== undefined) state.pattern[k] = parsedPat[k]; });
         if (parsedPat.text && typeof parsedPat.text === 'object') {
           state.pattern.text = Object.assign({}, DEFAULT_PAT.text, parsedPat.text);
+          if (state.pattern.text.content === '小佩') state.pattern.text.content = DEFAULT_PAT.text.content;
         }
       }
     }
