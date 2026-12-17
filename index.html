@@ -534,8 +534,8 @@ window.__bootCraft = function () {
     autoMode: 'fidelity', mirror: false, board: '0', boardCustom: 100,
     sourceType: 'image',
     text: {
-      content: '拼豆', font: 'round', weight: '900', effect: 'outline', direction: 'horizontal',
-      spacing: 8, lineHeight: 1.15, color1: '#ff6b6b', color2: '#ffd93d', color3: '#3a2a1f', deco: true
+      content: '拼豆', font: 'round', weight: '600', effect: 'outline', direction: 'horizontal',
+      spacing: 6, lineHeight: 1.15, color1: '#f28b82', color2: '#ffd166', color3: '#4a3a30', deco: false
     }
   };
   var state = { pattern: JSON.parse(JSON.stringify(DEFAULT_PAT)) };
@@ -549,6 +549,11 @@ window.__bootCraft = function () {
         if (parsedPat.text && typeof parsedPat.text === 'object') {
           state.pattern.text = Object.assign({}, DEFAULT_PAT.text, parsedPat.text);
           if (state.pattern.text.content === '小佩') state.pattern.text.content = DEFAULT_PAT.text.content;
+          var tx0 = state.pattern.text;
+          if ((tx0.content === '小佩' || tx0.content === '拼豆') && tx0.weight === '900' && tx0.effect === 'outline' &&
+              tx0.color1 === '#ff6b6b' && tx0.color2 === '#ffd93d' && tx0.color3 === '#3a2a1f' && tx0.deco === true) {
+            state.pattern.text = Object.assign({}, DEFAULT_PAT.text);
+          }
         }
       }
     }
@@ -1752,11 +1757,11 @@ window.__bootCraft = function () {
       var grad = ctx.createLinearGradient(w0, h0, w0 + bw, h0 + bh);
       grad.addColorStop(0, c1);
       grad.addColorStop(1, c2);
-      drawPass(0, 0, 'stroke', c1, c3, F * 0.18);
-      drawPass(0, 0, 'fill', grad, c3, F * 0.18);
+      drawPass(0, 0, 'stroke', c1, c3, F * 0.14);
+      drawPass(0, 0, 'fill', grad, c3, F * 0.14);
     } else if (effect === 'pop') {
-      drawPass(F * 0.10, F * 0.12, 'both', c2, c3, F * 0.18);
-      drawPass(0, 0, 'both', c1, c3, F * 0.18);
+      drawPass(F * 0.10, F * 0.12, 'both', c2, c3, F * 0.16);
+      drawPass(0, 0, 'both', c1, c3, F * 0.16);
     } else if (effect === '3d') {
       var depth = Math.round(F * 0.12);
       for (var k = 6; k >= 1; k--) {
@@ -1765,7 +1770,7 @@ window.__bootCraft = function () {
       }
       drawPass(0, 0, 'both', c1, c3, F * 0.13);
     } else if (effect === 'bubble') {
-      drawPass(0, 0, 'stroke', c1, c3, F * 0.32);
+      drawPass(0, 0, 'stroke', c1, c3, F * 0.26);
       glyphs.forEach(function (g) {
         var x = pad + g.x, y = pad + g.y;
         var rg = ctx.createRadialGradient(x - F * 0.22, y - F * 0.26, F * 0.04, x, y, F * 0.72);
@@ -1791,11 +1796,11 @@ window.__bootCraft = function () {
       var rb = ctx.createLinearGradient(w0, h0, w0 + bw, h0);
       var stops = ['#ff4d6d', '#ff9f43', '#ffe66d', '#51cf66', '#4dabf7', '#845ef7'];
       stops.forEach(function (st, i) { rb.addColorStop(i / (stops.length - 1), st); });
-      drawPass(0, 0, 'stroke', c1, c3, F * 0.18);
-      drawPass(0, 0, 'fill', rb, c3, F * 0.18);
+      drawPass(0, 0, 'stroke', c1, c3, F * 0.14);
+      drawPass(0, 0, 'fill', rb, c3, F * 0.14);
     } else {
       // outline / pixel 基础层
-      drawPass(0, 0, 'stroke', c1, c3, F * 0.20);
+      drawPass(0, 0, 'stroke', c1, c3, F * 0.14);
       drawPass(0, 0, 'fill', c1, c3, 0);
     }
     if (cfg.deco) {
