@@ -2783,6 +2783,7 @@ window.__bootCraft = function () {
     var tilesX = Math.ceil(W / tileC), tilesY = Math.ceil(H / tileR);
     var gridPages = tilesX * tilesY;
     var totalPages = gridPages + 1;
+    if (totalPages > 60) return { tooMany: totalPages };
     var pages = [];
     var ty, tx;
     for (ty = 0; ty < tilesY; ty++) {
@@ -2799,6 +2800,7 @@ window.__bootCraft = function () {
   function printPattern() {
     if (!patResult) { toast('请先生成图纸'); return; }
     var pages = buildPatternPrintPages();
+    if (pages && pages.tooMany) { toast('分页过多（约 ' + pages.tooMany + ' 页）：请增大拼板尺寸或选择不分板 / 下载单页 PNG'); return; }
     if (!pages || !pages.length) { toast('图纸渲染失败'); return; }
     var imgs = pages.map(function (cv) { return '<div class="page"><img src="' + cv.toDataURL('image/png') + '"></div>'; }).join('');
     var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>图纸打印</title><style>' +
@@ -2822,6 +2824,7 @@ window.__bootCraft = function () {
   function exportPatternPagesPNG() {
     if (!patResult) { toast('请先生成图纸'); return; }
     var pages = buildPatternPrintPages();
+    if (pages && pages.tooMany) { toast('分页过多（约 ' + pages.tooMany + ' 页）：请增大拼板尺寸或选择不分板 / 下载单页 PNG'); return; }
     if (!pages || !pages.length) { toast('图纸渲染失败'); return; }
     pages.forEach(function (cv, i) {
       (function (idx) {
