@@ -43,9 +43,22 @@ Three.js 采用多线路加载器（`__bootCraft` 之前的内联脚本）：
 
 ### 数据与持久化
 
-- 图纸参数（工艺、色卡、网格宽度、裁剪、卡通化、自动优化倾向等）存入 `localStorage`（key：`craft-tools-pattern-v1`）
-- 图片本身不持久化，刷新后需要重新上传
+- 图纸参数（工艺、色卡、网格宽度、裁剪、卡通化、自动优化倾向、艺术字配置等）存入 `localStorage`（key：`craft-tools-pattern-v1`）
+- **IndexedDB 工作区（`craft-tools-workspace` / `kv`）**：
+  - `userImage`：上传图片的 DataURL，刷新后自动重新载入并按已保存参数重新生成
+  - `editSnapshot`：手动改格快照（`{sig, W, H, cells:Int16Array, paletteKey}`），刷新后仅当设置签名与当前一致、格数/色板吻合时恢复到图纸上并提示“已恢复上次手动修改的图纸”
+  - `customFont`：上传的自定义字体 DataURL + 文件名，刷新后通过 `FontFace` 自动恢复
+- 支持 **Ctrl+V 粘贴图片 / 拖拽图片到页面**（`paste` 事件读取 `clipboardData.items` 中的图片、`dragover/drop` 读取 `dataTransfer.files`），会自动载入并切到图纸工坊
 - 无需登录，所有计算在浏览器内完成
+
+### Web Worker 大图计算
+
+- 启动时 `buildPatternWorkerScript()` 把纯计算函数（CIEDE2000、Lab 转换、色卡定义、K-means、自动挑色、采样/量化/抖动/去勾边/去孤点等）通过 `Function.prototype.toString()` 与调色板 JSON 序列化，组成 Blob Worker（失败或环境不支持时自动回退主线程同步计算）
+- 主线程只负责读取图片、构建源图数组、裁剪/预览/DOM；大格数下的格级采样、Lab/CIEDE2000 量化、抖动、统计放到 Worker
+- 源图数组（r/g/b/a 均为拷贝后作为 Transferable 转移）只在图片或卡通化参数变化时发送一次；后续改色卡/用色上限/抖动只发参数；`cutout` 背景时附带掩码数组
+- 同一时间只允许一个计算任务在跑：滑杆连续变化时新参数存入 `patWorkerPending`，等当前结果返回后仅计算最新一组（旧结果直接丢弃），避免任务堆积；计算期间 `#patStats` 显示“· 计算中…”
+- 结果（cells/palette/paletteUsed/stats，去掉 `_target` 调试数据）回传后复用主线程渲染、图例、手动编辑、3D 体素与导出管线；Worker 异常会清空 Worker 并回退 `computePatternFor()` 主线程计算
+- 自动优化仍在主线程按候选循环评估，但在估算格数 > 22,000 时会自动精简候选（4–5 组）
 
 ---
 
@@ -206,7 +219,9 @@ Three.js 采用多线路加载器（`__bootCraft` 之前的内联脚本）：
 所有绘制都在透明背景的 Canvas 2D 上完成（`drawTextArtCanvas(cfg)`）：
 
 - **字体**：圆体（Yuanti/Hiragino Maru/PingFang 回退）、黑体、宋体、楷体、手写体（Hannotate/HanziPen/Marker Felt 回退）、像素等宽
+- **自定义字体**：上传 TTF / OTF / WOFF / WOFF2 → `FileReader.readAsDataURL` → `fetch(dataURL).arrayBuffer()` → `new FontFace(family, buffer).load()` → `document.fonts.add(loaded)`，动态加入字体下拉选项；字体数据存入 IndexedDB 供刷新恢复
 - **字重**：中等 600 / 粗体 800 / 特粗 900（同时用于 `ctx.font` 与描边粗细基准）
+- **弧形 / 环绕文字**：`curve` 滑块 -100–100（0 直线、正值上拱/环绕、负值下弯）。按整行总宽 `W0` 与弧角 `span = curve/100 × 1.6π` 求半径 `R = W0/|span|`，每个字中心映射到 `θ = x/R`，位置 `x' = R·sinθ`、`y' = sgn·(R − R·cosθ)`，字形旋转 `sgn·θ`（沿切线）；多行按各自弧线包围盒堆叠，竖排忽略弧形
 - **8 种效果**
   | 效果 | 实现 |
   | --- | --- |
